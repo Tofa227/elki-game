@@ -1,0 +1,13 @@
+name: elki
+services:
+  elki:
+    image: node:22-alpine
+    container_name: elki
+    working_dir: /app
+    command: ["node", "server.js"]
+    environment:
+      PORT: "8777"
+      PUBLIC_URL: "${PUBLIC_URL:-}"
+    ports: ["${PORT:-8777}:8777"]
+    volumes: ["./:/app"]
+    restart: unless-stopped

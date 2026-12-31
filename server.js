@@ -1,0 +1,212 @@
+'use strict';
+const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
+const PORT=+process.env.PORT||8777, PUBLIC_URL=(process.env.PUBLIC_URL||'').replace(/\/$/,'');
+const SPEED=+process.env.SPEED||1; // для тестов
+const DIR=__dirname, USED=path.join(DIR,'used.json');
+const pick=a=>a[crypto.randomInt(a.length)];
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=crypto.randomInt(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+
+// ---------- вопросы ----------
+const packs={};
+for(const file of ['questions.txt','my-questions.txt']){let cur=file==='questions.txt'?'Разное':'Свои вопросы',txt;
+ try{txt=fs.readFileSync(path.join(DIR,file),'utf8')}catch(e){continue}
+ for(const l of txt.split(/\r?\n/)){
+  const s=l.trim(); if(!s||s[0]==='#')continue;
+  const h=s.match(/^\[(.+)\]$/); if(h){cur=h[1];continue}
+  const [q,a,p]=s.split('|').map(x=>x.trim());
+  if(!q||!a){console.log('Пропустил строку:',s);continue}
+  (packs[cur]=packs[cur]||[]).push({q,a:a.split(';').map(x=>x.trim()).filter(Boolean),p:+p||200,cat:cur});
+ }}
+let used=new Set(); try{used=new Set(JSON.parse(fs.readFileSync(USED,'utf8')))}catch(e){}
+const saveUsed=()=>fs.writeFile(USED,JSON.stringify([...used]),()=>{});
+
+// ---------- проверка ответа ----------
+const norm=s=>String(s).toLowerCase().replace(/ё/g,'е').replace(/[іїй]/g,'и').replace(/є/g,'е').replace(/ґ/g,'г')
+  .normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zа-я0-9]+/g,' ').trim();
+const FILL=new Set('это наверное ну а в на из и по кажется думаю точно может быть мне the it is'.split(' '));
+function lev(a,b){let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]!==b[j-1]));p=c}return p[b.length]}
+// похожие, но разные слова: их нельзя принимать за опечатку
+const KNOWN=new Set('ирак замбия словения австрия нигер нигерия ливия исландия гвинея эстония ирландия маврикий мавритания'.split(' '));
+for(const q of Object.values(packs).flat())for(const v of q.a)for(const w of norm(v).split(' '))KNOWN.add(w);
+function near(w,t){ // w — слово игрока, t — эталон
+  if(w===t)return true; if(/\d/.test(t)||t.length<4||KNOWN.has(w))return false;
+  return lev(w,t)<=(t.length>=8?2:1);
+}
+function judge(ans,variants){
+  const n=norm(ans); if(!n)return false;
+  let words=n.split(' ').filter(w=>!FILL.has(w)); if(!words.length)words=n.split(' ');
+  return variants.some(v=>{const t=norm(v); if(near(n.replace(/ /g,''),t.replace(/ /g,'')))return true;
+    if(words.length>6)return false;
+    return t.split(' ').every(x=>words.some(w=>near(w,x)))});
+}
+module.exports={judge};
+
+// ---------- реплики ведущего ----------
+const J={
+ good:{kind:['Верно! Снимаю ведро перед таким умом.','Правильно! Мандарин в студию!','Точно! Даже ёлка закивала.','Да! Вот что оливье с мозгом делает.','Верно! Записываю тебя в академики.'],
+  spicy:['Верно! Я тоже удивлён, не переживай.','Правильно! Загуглил под столом или правда умный?','Точно! Одна извилина, зато рабочая.','Верно! Быстрее ты бежал только за горячим.','Да! Кто-то сегодня пропустил пару тостов, и это заметно.'],none:['Верно.','Правильно.']},
+ bad:{kind:['Мимо! Но сказано красиво.','Нет. Зато смело!','Увы, нет. Съешь мандаринку, отпустит.','Не угадал. Кто поможет?'],
+  spicy:['Мимо! Уверенность на десять, знания на два.','Нет. Этот ответ даже салат не одобрил.','Неа. Палец быстрее головы, бывает.','Мимо! Дайте человеку закусить.','Нет. Но спасибо, что поделился.'],none:['Неверно.','Нет.']},
+ slow:{kind:['Время вышло! Кнопка — это только половина дела.'],spicy:['Время! Нажал и завис, как старый ноутбук.','Тишина… Кнопку нажал, а мозг не подвёз.'],none:['Время вышло.']},
+ none:{kind:['Никто не знает? Ничего, я сам подглядел.','Тишина за столом. Все жуют, понимаю.'],spicy:['Никто? Двадцать первый век, а умных за столом ноль.','Тишина. Слышно, как в холодце думают.'],none:['Никто не ответил.']},
+ streak:{kind:['Серия: %n подряд! Остановите этот поезд!'],spicy:['%n подряд! Проверьте у него телефон, срочно!'],none:['%n верных подряд.']},
+ hello:{kind:['С наступающим! Я Снежан Ведрович. Телефоны в руки, пальцы разминаем!'],spicy:['Добрый вечер! Я Снежан Ведрович. На голове ведро, но сегодня я тут не самый странный. Поехали!'],none:['Начинаем игру.']}
+};
+const say=(k)=>pick(J[k][G.tone]);
+
+// ---------- игра ----------
+const T={answer:25,wrong:7,vote:15,result:9,intro:7,best:25};
+const players=new Map(); // token -> игрок
+const G={phase:'lobby',packs:Object.keys(packs),count:15,tone:'spicy',queue:[],i:-1,q:null,timer:null,end:0,line:'',speak:0,tried:new Set(),who:null,ans:'',ok:null,delta:0,votes:{},disputed:false,left:0,funny:[],best:null,awards:[]};
+const tvs=new Set();
+const list=()=>[...players.values()];
+const online=p=>p.conns.size>0;
+const admin=()=>list().find(online)||null;
+function setTimer(sec,fn){clearTimeout(G.timer);const ms=sec*1000*SPEED;G.end=Date.now()+ms;G.total=ms;G.timer=fn?setTimeout(()=>{G.timer=null;fn();push()},ms):null}
+function speak(t){G.line=t;G.speak++}
+function pub(p){
+  const q=G.q,reveal=['result','final','best'].includes(G.phase)||G.phase==='vote', a=admin();
+  return {phase:G.phase,line:G.line,speak:G.speak,url:PUBLIC_URL,left:Math.max(0,G.end-Date.now()),total:G.total||1,
+   packs:Object.keys(packs).map(n=>({n,c:packs[n].length,on:G.packs.includes(n)})),count:G.count,tone:G.tone,
+   n:G.i+1,of:G.queue.length,q:q&&{q:q.q,p:q.p,cat:q.cat,a:reveal?q.a[0]:null},
+   who:G.who&&G.who.name,whoId:G.who&&G.who.id,ans:G.ans,ok:G.ok,delta:G.delta,disputed:G.disputed,
+   votes:Object.values(G.votes).reduce((r,v)=>{r[v]=(r[v]||0)+1;return r},{}),voted:Object.keys(G.votes).length,
+   funny:G.phase==='best'||G.phase==='final'?G.funny:[],best:G.best,awards:G.awards,
+   players:list().map(x=>({id:x.id,name:x.name,score:x.score,on:online(x),out:G.tried.has(x.id)})),
+   admin:a&&a.name,
+   me:p?{id:p.id,name:p.name,score:p.score,admin:a===p,out:G.tried.has(p.id),voted:G.votes[p.id]!==undefined?String(G.votes[p.id]):null}:null};
+}
+const send=(res,o)=>res.write('data: '+JSON.stringify(o)+'\n\n');
+function push(){for(const r of tvs)send(r,pub(null));for(const p of players.values())for(const r of p.conns)send(r,pub(p))}
+
+function start(){
+  let pool=[]; for(const n of G.packs)pool.push(...(packs[n]||[]));
+  if(!pool.length)return;
+  let fresh=pool.filter(q=>!used.has(q.q));
+  if(fresh.length<G.count){pool.forEach(q=>used.delete(q.q));fresh=pool}
+  G.queue=shuffle([...fresh]).slice(0,G.count);G.i=-1;G.q=null;G.funny=[];G.best=null;G.awards=[];
+  for(const p of list())Object.assign(p,{score:0,right:0,wrong:0,streak:0,maxStreak:0,buzz:0});
+  G.phase='intro';speak(say('hello'));setTimer(T.intro,next);
+}
+function next(){
+  G.i++; if(G.i>=G.queue.length)return finish();
+  G.q=G.queue[G.i];used.add(G.q.q);saveUsed();
+  Object.assign(G,{phase:'question',tried:new Set(),who:null,ans:'',ok:null,delta:0,votes:{},disputed:false});
+  speak(G.q.q);setTimer(20+G.q.q.length/12,nobody);
+}
+function nobody(){G.phase='result';G.who=null;G.ok=null;G.ans='';G.delta=0;speak(say('none')+' Правильный ответ: '+G.q.a[0]+'.');setTimer(T.result,next)}
+function buzz(p){
+  if(G.phase!=='question'||G.tried.has(p.id))return;
+  G.left=Math.max(6000*SPEED,G.end-Date.now());G.who=p;p.buzz++;G.phase='answer';G.ans='';
+  speak(p.name+'!');setTimer(T.answer,()=>wrong(true));
+}
+function apply(p,d,right){p.score+=d;G.delta=d;if(right){p.right++;p.streak++;p.maxStreak=Math.max(p.maxStreak,p.streak)}else{p.wrong++;p.prev=p.streak;p.streak=0}}
+function correct(){
+  apply(G.who,G.q.p,true);G.ok=true;G.phase='result';
+  const s=G.who.streak;speak(s>=3&&s%3===0?say('streak').replace('%n',s):say('good'));setTimer(T.result,next);
+}
+function wrong(slow){
+  apply(G.who,-G.q.p/2,false);G.ok=false;G.tried.add(G.who.id);G.phase='wrong';
+  if(!slow&&G.ans.length>1)G.funny.push({q:G.q.q,a:G.ans,name:G.who.name,pid:G.who.id});
+  speak(say(slow?'slow':'bad'));setTimer(T.wrong,reopen);
+}
+function reopen(){
+  if(!list().some(p=>online(p)&&!G.tried.has(p.id)))return nobody();
+  Object.assign(G,{phase:'question',who:null,ans:'',ok:null,delta:0});clearTimeout(G.timer);
+  setTimer(G.left/1000/SPEED,nobody);
+}
+function dispute(p){
+  if(G.disputed||!G.who||!G.ans)return;
+  if(!(G.phase==='wrong'&&G.who===p)&&!(G.phase==='result'&&G.ok&&G.who!==p))return;
+  G.disputed=true;G.phase='vote';G.votes={};
+  speak('Спор! '+G.who.name+' говорит: '+G.ans+'. У меня записано: '+G.q.a[0]+'. Засчитываем? Голосуем!');
+  setTimer(T.vote,endVote);
+}
+function endVote(){
+  const v=Object.values(G.votes),yes=v.filter(x=>x==='yes').length,no=v.length-yes,was=G.ok,p=G.who;
+  const now=yes===no?was:yes>no;
+  if(now!==was){
+    p.score-=G.delta;
+    if(was){p.right--;p.streak=Math.max(0,p.streak-1)}else{p.wrong--;p.streak=p.prev||0;G.funny=G.funny.filter(f=>!(f.pid===p.id&&f.q===G.q.q))}
+    apply(p,now?G.q.p:-G.q.p/2,now);
+  }
+  G.ok=now;G.phase='result';speak(now?'Стол решил: засчитано!':'Стол решил: не засчитано!');setTimer(T.result,next);
+}
+function finish(){
+  G.q=null;G.votes={};G.funny=shuffle(G.funny).slice(0,6);
+  if(G.funny.length>1){G.phase='best';speak('А теперь выбираем ответ вечера! Голосуйте на телефонах.');setTimer(T.best,final)}else final();
+}
+function final(){
+  if(G.phase==='best'){const c={};for(const v of Object.values(G.votes))c[v]=(c[v]||0)+1;
+    const top=Object.entries(c).sort((a,b)=>b[1]-a[1])[0];if(top)G.best=G.funny[+top[0]]}
+  const top=(k,t,min)=>{const m=Math.max(0,...list().map(p=>p[k]));if(m<min)return;G.awards.push({t,names:list().filter(p=>p[k]===m).map(p=>p.name).join(', '),v:m})};
+  G.awards=[];top('maxStreak','Лучшая серия',2);top('buzz','Быстрый палец',1);top('wrong','Самый смелый',1);
+  G.phase='final';clearTimeout(G.timer);G.end=0;
+  const w=list().sort((a,b)=>b.score-a.score)[0];speak(w?'Победитель вечера — '+w.name+'! С Новым годом!':'С Новым годом!');
+}
+function lobby(){clearTimeout(G.timer);Object.assign(G,{phase:'lobby',q:null,who:null,end:0,line:'',votes:{},tried:new Set()});for(const [t,p] of players)if(!online(p))players.delete(t)}
+
+function act(p,m){
+  const isAdmin=admin()===p;
+  switch(m.t){
+   case 'buzz':buzz(p);break;
+   case 'answer':if(G.phase==='answer'&&G.who===p){const a=String(m.a||'').trim().slice(0,60);if(!a)return;G.ans=a;judge(a,G.q.a)?correct():wrong(false)}break;
+   case 'dispute':dispute(p);break;
+   case 'vote':
+     if(G.phase==='vote'&&['yes','no'].includes(m.v))G.votes[p.id]=m.v;
+     else if(G.phase==='best'&&G.funny[m.v]&&G.funny[m.v].pid!==p.id)G.votes[p.id]=+m.v;
+     else return;
+     if(list().filter(online).every(x=>G.votes[x.id]!==undefined))G.phase==='vote'?endVote():final();
+     break;
+   case 'set':if(!isAdmin||G.phase!=='lobby')return;
+     if(Array.isArray(m.packs))G.packs=m.packs.filter(n=>packs[n]);
+     if([10,15,25,40].includes(m.count))G.count=m.count;
+     if(['kind','spicy','none'].includes(m.tone))G.tone=m.tone;break;
+   case 'start':if(isAdmin&&(G.phase==='lobby'||G.phase==='final'))start();break;
+   case 'skip':if(!isAdmin)return;
+     if(G.phase==='question')nobody();else if(G.phase==='result'||G.phase==='intro')next();break;
+   case 'lobby':if(isAdmin)lobby();break;
+  }
+  push();
+}
+
+// ---------- http ----------
+const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8'};
+const srv=http.createServer((req,res)=>{
+  const u=new URL(req.url,'http://x');
+  if(req.method==='POST'){
+    let b='';req.on('data',d=>{b+=d;if(b.length>5000)req.destroy()});
+    req.on('end',()=>{let m;try{m=JSON.parse(b)}catch(e){m=null}
+      const out=(c,o)=>{res.writeHead(c,{'Content-Type':'application/json'});res.end(JSON.stringify(o))};
+      if(!m||typeof m!=='object')return out(400,{});
+      if(u.pathname==='/join'){
+        const name=String(m.name||'').replace(/\s+/g,' ').trim().slice(0,14);
+        if(!name)return out(400,{e:'Напиши имя'});
+        if(players.size>=20)return out(400,{e:'За столом уже 20 игроков'});
+        if(list().some(p=>p.name.toLowerCase()===name.toLowerCase()))return out(400,{e:'Такое имя уже занято'});
+        const token=crypto.randomUUID();
+        players.set(token,{id:crypto.randomBytes(4).toString('hex'),name,score:0,right:0,wrong:0,streak:0,maxStreak:0,buzz:0,conns:new Set()});
+        push();return out(200,{token});
+      }
+      const p=players.get(m.token);if(!p)return out(401,{});
+      act(p,m);out(200,{});
+    });return;
+  }
+  if(u.pathname==='/events'){
+    const tv=u.searchParams.has('tv'),p=players.get(u.searchParams.get('token'));
+    if(!tv&&!p){res.writeHead(200,{'Content-Type':'text/event-stream'});res.write('event: gone\ndata: 1\n\n');return res.end()}
+    res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache','X-Accel-Buffering':'no'});
+    const set=tv?tvs:p.conns;set.add(res);push();
+    req.on('close',()=>{set.delete(res);push();
+      if(p&&!online(p))setTimeout(()=>{if(!online(p)&&G.phase==='lobby'){for(const[t,x]of players)if(x===p)players.delete(t);push()}},60000)});
+    return;
+  }
+  const f={'/':'phone.html','/tv':'tv.html','/qr.js':'qr.js'}[u.pathname];
+  if(!f){res.writeHead(404);return res.end('404')}
+  fs.readFile(path.join(DIR,'public',f),(e,d)=>{if(e){res.writeHead(500);return res.end()}res.writeHead(200,{'Content-Type':MIME[path.extname(f)],'Cache-Control':'no-cache'});res.end(d)});
+});
+if(require.main===module){
+  setInterval(()=>{for(const r of tvs)r.write(':\n\n');for(const p of players.values())for(const r of p.conns)r.write(':\n\n')},15000);
+  srv.listen(PORT,()=>console.log('Ёлки-Кнопки на порту '+PORT+', вопросов: '+Object.values(packs).flat().length));
+  for(const s of['SIGTERM','SIGINT'])process.on(s,()=>process.exit(0));
+}

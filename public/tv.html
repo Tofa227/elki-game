@@ -1,0 +1,77 @@
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ёлки-Кнопки: экран</title>
+<style>
+*{box-sizing:border-box;margin:0}html{font-size:1vw}
+body{background:#0c2f29;color:#fff3da;font-family:system-ui,sans-serif;height:100vh;overflow:hidden;display:flex;flex-direction:column}
+#lights{height:3.2vw;flex:none;display:flex;justify-content:space-around;border-top:.3vw solid #061d19}
+#lights i{width:1.2vw;height:1.7vw;border-radius:40% 40% 50% 50%;margin-top:.2vw;animation:bl 2s infinite alternate}
+#lights i:nth-child(4n){background:#ffb02e}#lights i:nth-child(4n+1){background:#e5322f;animation-delay:.5s}#lights i:nth-child(4n+2){background:#5cc8e8;animation-delay:1s}#lights i:nth-child(4n+3){background:#9bd05a;animation-delay:1.5s}
+@keyframes bl{from{opacity:.35}to{opacity:1}}
+#mid{flex:1;display:flex;min-height:0;padding:0 3vw}
+#host{width:23vw;flex:none;display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:1vw}
+#bub{background:#fff3da;color:#1c2a26;border-radius:1.6vw;padding:1.2vw 1.4vw;font-size:1.65vw;line-height:1.3;font-weight:600;margin-bottom:1vw}#bub:empty{display:none}
+#host svg{width:18vw;height:21vw;margin:0 auto;display:block}
+.talk #mouth{animation:tk .22s infinite alternate;transform-origin:100px 118px}@keyframes tk{from{transform:scaleY(.25)}to{transform:scaleY(1.3)}}
+#main{flex:1;display:flex;flex-direction:column;justify-content:center;padding-left:3vw;min-width:0}
+h1{font-size:6vw;line-height:1;font-weight:900}.q{font-size:4.2vw;line-height:1.15;font-weight:800}
+.meta{display:flex;justify-content:space-between;font-size:1.9vw;color:#a9c5b8;font-weight:600;margin-bottom:1.5vw}.meta b{color:#ffb02e;font-size:2.6vw}
+.sub{font-size:2.1vw;color:#c4d6c9;margin-top:1.4vw;line-height:1.35}.big{font-size:5.4vw;font-weight:900;line-height:1.1;margin-top:.6vw}
+.ok{color:#a7e05f}.bad{color:#ff8f7d}.ora{color:#ffb02e}
+#bar{height:1vw;background:#1c4a41;border-radius:1vw;margin-top:2.4vw;overflow:hidden}#fill{height:100%;width:100%;background:#ffb02e;transform-origin:left}
+#pl{flex:none;display:flex;flex-wrap:wrap;justify-content:center;padding:1vw 2vw 1.6vw;min-height:7vw}
+.p{background:#1c4a41;border-radius:1vw;padding:.7vw 1.2vw;margin:.4vw;text-align:center;font-size:1.5vw;font-weight:600;min-width:9vw}.p b{display:block;color:#ffb02e;font-size:2vw}
+.p.act{background:#e5322f}.p.act b{color:#fff}.p.off{opacity:.4}.p.out{text-decoration:line-through}
+.many .p{padding:.4vw .8vw;min-width:7vw;font-size:1.2vw}.many .p b{font-size:1.5vw}
+.lob{display:flex;align-items:center}.lob>div:last-child{flex:1;margin-left:3.5vw}#qr{background:#fff;padding:1.2vw;border-radius:1.4vw;width:25vw;height:25vw;flex:none}#qr svg{width:100%;height:100%;display:block}
+.rows{margin-top:1.4vw}.row{display:flex;justify-content:space-between;font-size:2.4vw;font-weight:700;padding:.5vw 0}.row:first-child{font-size:3.8vw;color:#ffb02e}
+.fun{font-size:2.2vw;font-weight:700;margin-top:1.1vw}.fun small{display:block;font-size:1.4vw;color:#a9c5b8;font-weight:500}
+#go{position:fixed;top:0;left:0;right:0;bottom:0;background:#0c2f29;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;z-index:5}
+#go button{font:800 2.6vw system-ui;padding:1.4vw 3vw;border:0;border-radius:1.2vw;background:#e5322f;color:#fff;margin-top:3vw}#go button:focus{outline:.4vw solid #ffb02e;outline-offset:.4vw}
+.fl{position:fixed;top:-3vw;width:.9vw;height:1.5vw;animation:fl linear infinite;z-index:3}@keyframes fl{to{transform:translateY(110vh) rotate(700deg)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head><body>
+<div id="lights"></div>
+<div id="mid"><div id="host"><div id="bub"></div>
+<svg viewBox="0 0 200 230" aria-hidden="true"><ellipse cx="100" cy="215" rx="85" ry="60" fill="#fff"/><path d="M30 178q70 30 140 0l6 20q-76 32-152 0z" fill="#e5322f"/><path d="M120 190l26 38h-26l-14-34z" fill="#c42523"/><circle cx="100" cy="105" r="68" fill="#fff"/><path d="M48 58l10-52h84l10 52z" fill="#8fa9b5"/><path d="M42 52h116v13H42z" fill="#6f8b98"/><path d="M58 8q42-26 84 0" fill="none" stroke="#6f8b98" stroke-width="5"/><circle cx="76" cy="92" r="8" fill="#1c2a26"/><circle cx="124" cy="92" r="8" fill="#1c2a26"/><path d="M64 76l22 4M136 72l-22 8" stroke="#1c2a26" stroke-width="5" stroke-linecap="round"/><path d="M98 98l48 9-46 9z" fill="#ff8a1f"/><ellipse id="mouth" cx="96" cy="136" rx="17" ry="8" fill="#5a1717"/></svg></div>
+<div id="main"></div></div><div id="pl"></div>
+<div id="go"><h1>Ёлки-Кнопки</h1><p class="sub">Экран для телевизора. Одно нажатие включает звук и голос ведущего.</p><button id="gb" autofocus>Включить экран</button><p class="sub" id="vo"></p></div>
+<script src="/qr.js"></script><script>
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return'&#'+c.charCodeAt(0)+';'})}
+var S=null,spoken=-1,live=false,ac=null,end=0,prev='',key='',syn=window.speechSynthesis;
+$('lights').innerHTML=new Array(25).join('<i></i>');
+function ruVoice(){if(!syn)return null;var v=syn.getVoices().filter(function(x){return/^ru/i.test(x.lang)});return v.filter(function(x){return/google|natural|online/i.test(x.name)})[0]||v[0]||null}
+function voMsg(){$('vo').textContent=ruVoice()?'':'Русского голоса в этом браузере не нашёл, реплики будут текстом. На ноутбуке в Chrome или Edge голос обычно есть.'}
+if(syn)syn.onvoiceschanged=voMsg;setTimeout(voMsg,1200);
+function say(t){var h=$('host');h.className='talk';clearTimeout(say.t);say.t=setTimeout(function(){h.className=''},600+t.length*65);
+ if(!syn)return;syn.cancel();var v=ruVoice();if(!v)return;var u=new SpeechSynthesisUtterance(t);u.voice=v;u.lang='ru-RU';u.rate=1.08;u.pitch=.85;u.onend=function(){h.className=''};syn.speak(u)}
+function beep(a,type){if(!ac)return;a.forEach(function(n){var o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+n[1];o.type=type||'triangle';o.frequency.value=n[0];g.gain.setValueAtTime(.2,t);g.gain.exponentialRampToValueAtTime(.001,t+n[2]);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+n[2])})}
+$('gb').onclick=function(){live=true;try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}$('go').style.display='none';beep([[523,0,.2],[659,.12,.2],[784,.24,.4]]);var d=document.documentElement;if(d.requestFullscreen)d.requestFullscreen().catch(function(){});if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(function(){});if(S)draw()};
+function sounds(s){var k=s.phase+s.n;if(k===prev)return;prev=k;
+ if(s.phase==='question'&&!s.who)beep([[440,0,.12],[660,.1,.2]]);else if(s.phase==='answer')beep([[880,0,.08],[880,.1,.25]],'square');
+ else if(s.phase==='wrong')beep([[200,0,.25],[140,.22,.45]],'sawtooth');else if(s.phase==='result'&&s.ok)beep([[523,0,.15],[659,.1,.15],[784,.2,.15],[1047,.3,.5]]);
+ else if(s.phase==='final')beep([[523,0,.2],[523,.2,.1],[523,.32,.1],[784,.45,.8]])}
+function ny(){var n=new Date();if(n.getMonth()!==11||n.getDate()<31)return'';var d=Math.floor((new Date(n.getFullYear()+1,0,1)-n)/1000),z=function(x){return(x<10?'0':'')+x};return'До Нового года '+z(Math.floor(d/3600))+':'+z(Math.floor(d/60)%60)+':'+z(d%60)}
+function meta(s){return'<div class="meta"><span>'+esc(s.q.cat)+', вопрос '+s.n+' из '+s.of+'</span><b>'+s.q.p+'</b></div>'}
+function draw(){var s=S,h='',ord=s.players.slice().sort(function(a,b){return b.score-a.score});if(!live)return;
+ sounds(s);if(s.speak!==spoken){spoken=s.speak;if(s.line)say(s.line)}
+ $('bub').textContent=s.phase==='question'&&s.line===s.q.q?'':s.line;end=Date.now()+s.left;
+ var bar='<div id="bar"><div id="fill"></div></div>';
+ if(s.phase==='lobby'){var url=s.url||location.origin;
+  h='<div class="lob"><div id="qr"></div><div><h1>Ёлки-Кнопки</h1><p class="sub">Наведи камеру телефона на код.<br>Телефон должен быть в том же Wi-Fi.</p><p class="sub ora" style="font-weight:700">'+esc(url.replace(/^https?:\/\//,''))+'</p><p class="sub">'+(s.admin?'Игру запускает '+esc(s.admin):'Кто зайдёт первым, тот запускает игру')+'</p><p class="sub ora" id="ny" style="font-weight:700"></p></div></div>'}
+ else if(s.phase==='intro')h='<h1>Пальцы на кнопки!</h1><p class="sub">Кто первый нажал, тот отвечает. Верно: плюс очки. Мимо: минус половина.</p>';
+ else if(s.phase==='question')h=meta(s)+'<div class="q">'+esc(s.q.q)+'</div>'+bar;
+ else if(s.phase==='answer')h=meta(s)+'<div class="q">'+esc(s.q.q)+'</div><div class="big ora">Отвечает '+esc(s.who)+'</div>'+bar;
+ else if(s.phase==='wrong')h=meta(s)+'<div class="q">'+esc(s.q.q)+'</div><div class="big bad">'+(s.ans?'«'+esc(s.ans)+'»':'Молчание')+' '+s.delta+'</div>';
+ else if(s.phase==='vote')h='<div class="q">Засчитать ответ?</div><p class="sub">'+esc(s.q.q)+'</p><div class="big ora">'+esc(s.who)+': «'+esc(s.ans)+'»</div><p class="sub">В карточке: '+esc(s.q.a)+'. Проголосовали: '+s.voted+'</p>'+bar;
+ else if(s.phase==='result')h=meta(s)+'<p class="sub">'+esc(s.q.q)+'</p><div class="big">'+esc(s.q.a)+'</div>'+(s.who?'<div class="big '+(s.ok?'ok':'bad')+'">'+esc(s.who)+' '+(s.delta>0?'+':'')+s.delta+'</div>':'');
+ else if(s.phase==='best')h='<div class="q">Ответ вечера</div>'+s.funny.map(function(f){return'<div class="fun">«'+esc(f.a)+'», '+esc(f.name)+'<small>'+esc(f.q)+'</small></div>'}).join('')+bar;
+ else if(s.phase==='final')h='<div class="q">С Новым годом!</div><div class="rows">'+ord.slice(0,5).map(function(p,i){return'<div class="row"><span>'+(i+1)+'. '+esc(p.name)+'</span><span>'+p.score+'</span></div>'}).join('')+'</div><p class="sub">'+s.awards.map(function(a){return a.t+': '+esc(a.names)}).join('<br>')+(s.best?'<br>Ответ вечера: «'+esc(s.best.a)+'», '+esc(s.best.name):'')+'</p>';
+ if(h!==key){key=h;$('main').innerHTML=h;if(s.phase==='lobby'){var q=qrcode(0,'M');q.addData(s.url||location.origin);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true})}}
+ $('pl').className=ord.length>8?'many':'';
+ $('pl').innerHTML=s.phase==='final'&&ord.length<6?'':ord.map(function(p){return'<div class="p'+(p.id===s.whoId?' act':'')+(p.on?'':' off')+(p.out?' out':'')+'">'+esc(p.name)+'<b>'+p.score+'</b></div>'}).join('');
+ var c=document.querySelectorAll('.fl');if(s.phase==='final'&&!c.length){for(var i=0;i<50;i++){var e=document.createElement('div');e.className='fl';e.style.cssText='left:'+Math.random()*100+'vw;background:'+['#ffb02e','#e5322f','#5cc8e8','#9bd05a'][i%4]+';animation-duration:'+(4+Math.random()*4)+'s;animation-delay:'+(-Math.random()*6)+'s';document.body.appendChild(e)}}else if(s.phase!=='final')[].forEach.call(c,function(e){e.remove()});
+}
+setInterval(function(){var f=$('fill');if(f&&S)f.style.width=Math.max(0,Math.min(100,(end-Date.now())/S.total*100))+'%';var n=$('ny');if(n)n.textContent=ny()},200);
+var es=new EventSource('/events?tv=1');es.onmessage=function(e){S=JSON.parse(e.data);draw()};
+$('gb').focus();
+</script></body></html>
