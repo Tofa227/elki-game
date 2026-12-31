@@ -58,7 +58,8 @@ const G={phase:'lobby',packs:Object.keys(packs),count:15,tone:'spicy',queue:[],i
 const tvs=new Set();
 let voiceBy=null; // игрок, чей телефон озвучивает ведущего
 const list=()=>[...players.values()];
-const online=p=>p.conns.size>0;
+// телефон, пропавший из Wi-Fi, не закрывает соединение, поэтому смотрим ещё и на сигналы раз в 5 секунд
+const online=p=>p.conns.size>0&&(!p.seen||Date.now()-p.seen<20000);
 let host=null; // кому передали роль; если его нет на связи, ведёт первый из тех, кто онлайн
 const admin=()=>host&&online(host)&&list().includes(host)?host:list().find(online)||null;
 const talk=min=>Math.max(min,G.voice.length/11+3); // длинную шутку дослушиваем
@@ -237,6 +238,8 @@ const srv=http.createServer((req,res)=>{
         push();return out(200,{token});
       }
       const p=players.get(m.token);if(!p)return out(401,{});
+      if(m.t==='ping'){const was=online(p);p.seen=Date.now();if(!was)push();return out(200,{})}
+      if(p.seen)p.seen=Date.now();
       act(p,m);out(200,{});
     });return;
   }
@@ -244,7 +247,7 @@ const srv=http.createServer((req,res)=>{
     const tv=u.searchParams.has('tv'),p=players.get(u.searchParams.get('token'));
     if(!tv&&!p){res.writeHead(200,{'Content-Type':'text/event-stream'});res.write('event: gone\ndata: 1\n\n');return res.end()}
     res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache','X-Accel-Buffering':'no'});
-    const set=tv?tvs:p.conns;set.add(res);push();
+    const set=tv?tvs:p.conns;set.add(res);if(p&&!tv&&p.seen)p.seen=Date.now();push();
     req.on('close',()=>{set.delete(res);push();
       if(p&&!online(p))setTimeout(()=>{if(!online(p)&&G.phase==='lobby'){for(const[t,x]of players)if(x===p)players.delete(t);push()}},60000)});
     return;
@@ -255,6 +258,7 @@ const srv=http.createServer((req,res)=>{
 });
 if(require.main===module){
   setInterval(()=>{for(const r of tvs)r.write(':\n\n');for(const p of players.values())for(const r of p.conns)r.write(':\n\n')},15000);
+  let last='';setInterval(()=>{const k=list().map(p=>p.id+online(p)).join();if(k!==last){last=k;push();if(!G.paused)checkVotes()}},3000);
   srv.listen(PORT,()=>console.log('Ёлки-Кнопки на порту '+PORT+', вопросов: '+Object.values(packs).flat().length));
   for(const s of['SIGTERM','SIGINT'])process.on(s,()=>process.exit(0));
 }
