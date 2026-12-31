@@ -37,7 +37,7 @@ h1{font-size:6vw;line-height:1;font-weight:900}.q{font-size:4.2vw;line-height:1.
 <script src="/qr.js"></script><script>
 function $(i){return document.getElementById(i)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return'&#'+c.charCodeAt(0)+';'})}
-var S=null,spoken=-1,live=false,ac=null,end=0,prev='',key='',syn=window.speechSynthesis;
+var pAt=0,S=null,spoken=-1,live=false,ac=null,end=0,prev='',key='',syn=window.speechSynthesis;
 $('lights').innerHTML=new Array(25).join('<i></i>');
 function ruVoice(){if(!syn)return null;var v=syn.getVoices().filter(function(x){return/^ru/i.test(x.lang)});return v.filter(function(x){return/google|natural|online/i.test(x.name)})[0]||v[0]||null}
 function voMsg(){var m='',v;if(!syn||!window.SpeechSynthesisUtterance)m='Этот браузер не умеет озвучку. Включи её на телефоне: кнопка «Озвучка» вверху экрана игрока.';
@@ -58,9 +58,10 @@ function ny(){var n=new Date();if(n.getMonth()!==11||n.getDate()<31)return'';var
 function meta(s){return'<div class="meta"><span>'+esc(s.q.cat)+', вопрос '+s.n+' из '+s.of+'</span><b>'+s.q.p+'</b></div>'}
 function draw(){var s=S,h='',ord=s.players.slice().sort(function(a,b){return b.score-a.score});if(!live)return;
  sounds(s);if(s.speak!==spoken){spoken=s.speak;if(s.line)say(s.voice||s.line)}
- $('bub').textContent=s.phase==='question'&&s.line===s.q.q?'':s.line;end=Date.now()+s.left;
+ $('bub').textContent=s.phase==='question'&&s.line.slice(-s.q.q.length)===s.q.q?s.line.slice(0,-s.q.q.length).replace(/ Вопрос: $/,''):s.line;end=Date.now()+s.left;
  var bar='<div id="bar"><div id="fill"></div></div>';
- if(s.phase==='lobby'){var url=s.url||location.origin;
+ if(s.phase==='pause'){pAt=Date.now()-s.pausedMs;h='<h1>Перекур</h1><p class="big ora" id="pt"></p><p class="sub">Вопрос '+s.n+' из '+s.of+' подождёт. Продолжит '+esc(s.admin||'ведущий')+' с телефона.</p>'}
+ else if(s.phase==='lobby'){var url=s.url||location.origin;
   h='<div class="lob"><div id="qr"></div><div><h1>Ёлки-Кнопки</h1><p class="sub">Наведи камеру телефона на код.<br>Телефон должен быть в том же Wi-Fi.</p><p class="sub ora" style="font-weight:700">'+esc(url.replace(/^https?:\/\//,''))+'</p><p class="sub">'+(s.admin?'Игру запускает '+esc(s.admin):'Кто зайдёт первым, тот запускает игру')+(s.voiceName?'<br>Голос ведущего: телефон игрока '+esc(s.voiceName):'')+'</p><p class="sub ora" id="ny" style="font-weight:700"></p></div></div>'}
  else if(s.phase==='intro')h='<h1>Пальцы на кнопки!</h1><p class="sub">Кто первый нажал, тот отвечает. Верно: плюс очки. Мимо: минус половина.</p>';
  else if(s.phase==='question')h=meta(s)+'<div class="q">'+esc(s.q.q)+'</div>'+bar;
@@ -75,7 +76,7 @@ function draw(){var s=S,h='',ord=s.players.slice().sort(function(a,b){return b.s
  $('pl').innerHTML=s.phase==='final'&&ord.length<6?'':ord.map(function(p){return'<div class="p'+(p.id===s.whoId?' act':'')+(p.on?'':' off')+(p.out?' out':'')+'">'+esc(p.name)+'<b>'+p.score+'</b></div>'}).join('');
  var c=document.querySelectorAll('.fl');if(s.phase==='final'&&!c.length){for(var i=0;i<50;i++){var e=document.createElement('div');e.className='fl';e.style.cssText='left:'+Math.random()*100+'vw;background:'+['#ffb02e','#e5322f','#5cc8e8','#9bd05a'][i%4]+';animation-duration:'+(4+Math.random()*4)+'s;animation-delay:'+(-Math.random()*6)+'s';document.body.appendChild(e)}}else if(s.phase!=='final')[].forEach.call(c,function(e){e.remove()});
 }
-setInterval(function(){var f=$('fill');if(f&&S)f.style.width=Math.max(0,Math.min(100,(end-Date.now())/S.total*100))+'%';var n=$('ny');if(n)n.textContent=ny()},200);
+setInterval(function(){var f=$('fill');if(f&&S)f.style.width=Math.max(0,Math.min(100,(end-Date.now())/S.total*100))+'%';var z=$('pt');if(z){var q=Math.max(0,Math.floor((Date.now()-pAt)/1000));z.textContent=Math.floor(q/60)+':'+(q%60<10?'0':'')+q%60}var n=$('ny');if(n)n.textContent=ny()},200);
 var es=new EventSource('/events?tv=1');es.onmessage=function(e){S=JSON.parse(e.data);draw()};
 $('gb').focus();
 </script></body></html>

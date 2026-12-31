@@ -12,9 +12,10 @@ button.alt{background:#1c4a41;color:#fff3da}button.no{background:#d93636;color:#
 #buzz{width:min(78vw,330px);height:min(78vw,330px);border-radius:50%;margin:0 auto;background:#e5322f;color:#fff;font-size:44px;font-weight:900;box-shadow:0 16px 0 #8e1718;user-select:none;-webkit-user-select:none}
 #buzz:active{transform:translateY(12px);box-shadow:0 4px 0 #8e1718}#buzz:disabled{background:#3d5a53;box-shadow:0 16px 0 #274039;opacity:1;color:#9db5ab;font-size:28px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.chips button{width:auto;padding:11px 14px;font-size:15px;background:#1c4a41;color:#c4d6c9}.chips .on{background:#ffb02e;color:#2b1a00}
+.two{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}.two button{font-size:15px;padding:12px;width:auto;flex:1 1 40%}
 .lab{font-weight:700;text-align:left}.err{color:#ff9d8a;min-height:24px}
 </style></head><body><div id="top"></div><main id="m"></main><script>
-var K='elki_token',mem=null,token=null,S=null,es=null,key='',spoken=null,syn=window.speechSynthesis;
+var K='elki_token',mem=null,token=null,S=null,es=null,key='',picking=false,spoken=null,syn=window.speechSynthesis;
 function say(t){if(!syn||!window.SpeechSynthesisUtterance)return;syn.cancel();clearTimeout(say.t);say.t=setTimeout(function(){var v=syn.getVoices().filter(function(x){return/^ru/i.test(x.lang)})[0],u=new SpeechSynthesisUtterance(t);if(v)u.voice=v;u.lang='ru-RU';u.rate=1.05;u.pitch=.85;say.u=u;syn.speak(u)},80)}
 function voice(s){if(spoken===null)spoken=s.speak;if(s.speak!==spoken){spoken=s.speak;if(s.voiceId===s.me.id&&s.line)say(s.voice||s.line)}}
 try{token=localStorage.getItem(K)}catch(e){}
@@ -22,7 +23,7 @@ function $(i){return document.getElementById(i)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return'&#'+c.charCodeAt(0)+';'})}
 function post(u,o){return fetch(u,{method:'POST',body:JSON.stringify(o)}).then(function(r){return r.json()})}
 function act(o){o.token=token;post('/act',o).catch(function(){})}
-function drop(){try{localStorage.removeItem(K)}catch(e){}token=null;if(es)es.close();joinForm()}
+function drop(){picking=false;spoken=null;$('top').innerHTML='';try{localStorage.removeItem(K)}catch(e){}token=null;if(es)es.close();joinForm()}
 function joinForm(){key='';$('top').innerHTML='';$('m').innerHTML='<h1>Ёлки-Кнопки</h1><p>Впиши имя, и телефон станет твоей кнопкой</p><form id="f"><input id="n" maxlength="14" placeholder="Имя" aria-label="Имя" autocomplete="off"><div class="err" id="e"></div><button>За стол</button></form>';
  $('f').onsubmit=function(ev){ev.preventDefault();post('/join',{name:$('n').value}).then(function(r){if(!r.token){$('e').textContent=r.e||'Ошибка';return}token=r.token;try{localStorage.setItem(K,token)}catch(e){}connect()}).catch(function(){$('e').textContent='Нет связи с сервером'})}}
 function connect(){if(es)es.close();$('m').innerHTML='<p>Подключаюсь…</p>';key='';es=new EventSource('/events?token='+token);es.addEventListener('gone',drop);es.onmessage=function(e){S=JSON.parse(e.data);draw()};
@@ -32,11 +33,13 @@ document.addEventListener('visibilitychange',function(){if(!document.hidden&&tok
 var TONE={kind:'Добрые шутки',spicy:'С подколом',none:'Без шуток'};
 function chips(a,f){return'<div class="chips">'+a.map(function(x){return'<button data-'+f+'="'+esc(x[0])+'" class="'+(x[2]?'on':'')+'">'+esc(x[1])+'</button>'}).join('')+'</div>'}
 function draw(){var s=S,me=s.me,h='',mine=s.whoId===me.id;
- voice(s);var on=s.voiceId===me.id;
+ if(!me.admin)picking=false;voice(s);var on=s.voiceId===me.id;
  $('top').innerHTML='<span>'+esc(me.name)+(me.admin?' (ведущий)':'')+'</span>'+(syn?'<button id="vb" class="'+(on?'on':'')+'" aria-pressed="'+on+'">Озвучка: '+(on?'вкл':'выкл')+'</button>':'')+'<b>'+me.score+'</b>';
- var k=[s.phase,s.n,s.whoId,me.out,me.voted,me.admin,s.disputed,s.phase==='lobby'?JSON.stringify([s.packs,s.count,s.tone,s.players.length]):''].join('|');
+ var k=[s.phase,s.n,s.whoId,me.out,me.voted,me.admin,s.disputed,picking,picking?JSON.stringify(s.players.map(function(p){return[p.id,p.on]})):'',s.phase==='lobby'?JSON.stringify([s.packs,s.count,s.tone,s.players.length]):''].join('|');
  if(k===key)return;key=k;
- if(s.phase==='lobby'){
+ if(picking){var ps=s.players.filter(function(p){return p.on&&p.id!==me.id});h='<h2>Кому передать роль ведущего?</h2>'+(ps.length?ps.map(function(p){return'<button data-host="'+p.id+'">'+esc(p.name)+'</button>'}).join(''):'<p>Пока некому: за столом только ты</p>')+'<button class="alt" data-go="nopick">Отмена</button>'}
+ else if(s.phase==='pause')h='<h1>Перекур</h1><p>Очки и вопрос никуда не денутся</p>'+(me.admin?'<button data-go="resume">Все вернулись, продолжаем</button>':'<p>Продолжит '+esc(s.admin||'ведущий')+'</p>');
+ else if(s.phase==='lobby'){
   if(me.admin)h='<h2>Ты ведущий</h2><p>За столом: '+s.players.length+'</p><div class="lab">Наборы вопросов</div>'+chips(s.packs.map(function(p){return[p.n,p.n+' · '+p.c,p.on]}),'pack')+'<div class="lab">Сколько вопросов</div>'+chips([10,15,25,40].map(function(c){return[c,c,c===s.count]}),'count')+'<div class="lab">Характер ведущего</div>'+chips(Object.keys(TONE).map(function(t){return[t,TONE[t],t===s.tone]}),'tone')+'<button data-go="start"'+(s.packs.some(function(p){return p.on})?'':' disabled')+'>Начать игру</button>';
   else h='<h1>Ты в игре!</h1><p>Смотри на телевизор. Игру начнёт '+esc(s.admin||'первый игрок')+'.</p>';
  }else if(s.phase==='intro')h='<h1>Приготовь палец!</h1><p>Кто первый нажал, тот и отвечает</p>';
@@ -47,7 +50,8 @@ function draw(){var s=S,me=s.me,h='',mine=s.whoId===me.id;
  else if(s.phase==='result')h='<p>Правильный ответ</p><h1>'+esc(s.q.a)+'</h1>'+(s.who?'<p>'+esc(s.who)+': '+(s.delta>0?'+':'')+s.delta+'</p>':'')+(s.ok&&!mine&&!s.disputed?'<button class="alt" data-go="dispute">Не согласен, голосуем</button>':'')+(me.admin?'<button data-go="skip">Дальше</button>':'');
  else if(s.phase==='best')h=me.voted!==null?'<h2>Голос принят</h2>':'<h2>Выбери ответ вечера</h2>'+s.funny.map(function(f,i){return f.pid===me.id?'':'<button class="alt" data-vote="'+i+'">«'+esc(f.a)+'»<br><small>'+esc(f.q)+'</small></button>'}).join('');
  else if(s.phase==='final'){var r=s.players.filter(function(p){return p.score>me.score}).length+1;h='<p>Твоё место</p><h1 style="font-size:90px">'+r+'</h1><h2>'+me.score+' очков</h2>'+(me.admin?'<button data-go="start">Ещё раз</button><button class="alt" data-go="lobby">Сменить вопросы</button>':'')}
- if(me.admin&&['lobby','final'].indexOf(s.phase)<0)h+='<button class="alt" data-go="stop" style="font-size:14px;padding:10px;margin-top:14px">Закончить игру</button>';
+ if(!picking){var run=['lobby','final'].indexOf(s.phase)<0,sm=function(g,t){return'<button class="alt" data-go="'+g+'">'+t+'</button>'};
+  h+='<div class="two">'+(me.admin?(run&&s.phase!=='pause'?sm('pause','Перекур'):'')+sm('pick','Передать роль')+(run?sm('stop','Закончить игру'):''):'')+sm('leave','Выйти')+'</div>'}
  $('m').innerHTML=h;
  var b=$('buzz');if(b){b.onpointerdown=function(){act({t:'buzz'});if(navigator.vibrate)navigator.vibrate(60)};b.onclick=function(e){if(e.detail===0)act({t:'buzz'})}}
  if($('f')){$('a').focus();$('f').onsubmit=function(e){e.preventDefault();if($('a').value.trim())act({t:'answer',a:$('a').value})}}
@@ -57,6 +61,9 @@ $('m').addEventListener('click',function(e){var b=e.target.closest('button');if(
  if(d.pack){act({t:'set',packs:S.packs.filter(function(p){return p.n===d.pack?!p.on:p.on}).map(function(p){return p.n})})}
  else if(d.count)act({t:'set',count:+d.count});else if(d.tone)act({t:'set',tone:d.tone});
  else if(d.vote)act({t:'vote',v:isNaN(d.vote)?d.vote:+d.vote});
+ else if(d.host){picking=false;act({t:'host',id:d.host});draw()}
+ else if(d.go==='pick'||d.go==='nopick'){picking=d.go==='pick';draw()}
+ else if(d.go==='leave'){if(confirm('Выйти из игры? Твои очки пропадут.'))act({t:'leave'})}
  else if(d.go==='stop'){if(confirm('Закончить игру и вернуться в начало?'))act({t:'lobby'})}
  else if(d.go)act({t:d.go})});
 token?connect():joinForm();

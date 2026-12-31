@@ -44,40 +44,41 @@ module.exports={judge};
 // ---------- реплики ведущего ----------
 // что читать вслух: у иностранных фраз транскрипцию, у ответа «рус / укр» первую часть
 const voiceQ=q=>q.replace(/«[^»]*» \((.+?)\)/g,'$1'), voiceA=a=>a.split(' / ')[0];
-const J={
- good:{kind:['Верно! Снимаю ведро перед таким умом.','Правильно! Мандарин в студию!','Точно! Даже ёлка закивала.','Да! Вот что оливье с мозгом делает.','Верно! Записываю тебя в академики.'],
-  spicy:['Верно! Я тоже удивлён, не переживай.','Правильно! Загуглил под столом или правда умный?','Точно! Одна извилина, зато рабочая.','Верно! Быстрее ты бежал только за горячим.','Да! Кто-то сегодня пропустил пару тостов, и это заметно.'],none:['Верно.','Правильно.']},
- bad:{kind:['Мимо! Но сказано красиво.','Нет. Зато смело!','Увы, нет. Съешь мандаринку, отпустит.','Не угадал. Кто поможет?'],
-  spicy:['Мимо! Уверенность на десять, знания на два.','Нет. Этот ответ даже салат не одобрил.','Неа. Палец быстрее головы, бывает.','Мимо! Дайте человеку закусить.','Нет. Но спасибо, что поделился.'],none:['Неверно.','Нет.']},
- slow:{kind:['Время вышло! Кнопка — это только половина дела.'],spicy:['Время! Нажал и завис, как старый ноутбук.','Тишина… Кнопку нажал, а мозг не подвёз.'],none:['Время вышло.']},
- none:{kind:['Никто не знает? Ничего, я сам подглядел.','Тишина за столом. Все жуют, понимаю.'],spicy:['Никто? Двадцать первый век, а умных за столом ноль.','Тишина. Слышно, как в холодце думают.'],none:['Никто не ответил.']},
- streak:{kind:['Серия: %n подряд! Остановите этот поезд!'],spicy:['%n подряд! Проверьте у него телефон, срочно!'],none:['%n верных подряд.']},
- hello:{kind:['С наступающим! Я Снежан Ведрович. Телефоны в руки, пальцы разминаем!'],spicy:['Добрый вечер! Я Снежан Ведрович. На голове ведро, но сегодня я тут не самый странный. Поехали!'],none:['Начинаем игру.']}
-};
-const say=(k)=>pick(J[k][G.tone]);
+const {J,CAT}=require('./jokes.js'), decks={};
+// тянем из перемешанной колоды: шутка не повторится, пока не кончатся остальные
+function draw(key,arr){if(!arr.length)return '';let d=decks[key];if(!d||!d.length){d=decks[key]=shuffle([...arr]);if(d.length>1&&d[d.length-1]===decks['~'+key])d.unshift(d.pop())}return decks['~'+key]=d.pop()}
+const fill=(t,p,n)=>t.replace(/%p/g,p?p.name:'').replace(/%n/g,n);
+const say=(k,p,n)=>fill(draw(k+G.tone,J[k][G.tone]),p,n);
+
 
 // ---------- игра ----------
 const T={answer:25,wrong:7,vote:15,result:9,intro:7,best:25};
 const players=new Map(); // token -> игрок
-const G={phase:'lobby',packs:Object.keys(packs),count:15,tone:'spicy',queue:[],i:-1,q:null,timer:null,end:0,line:'',speak:0,tried:new Set(),who:null,ans:'',ok:null,delta:0,votes:{},disputed:false,left:0,funny:[],best:null,awards:[]};
+const G={phase:'lobby',packs:Object.keys(packs),count:15,tone:'spicy',queue:[],i:-1,q:null,timer:null,end:0,line:'',voice:'',speak:0,paused:null,tried:new Set(),who:null,ans:'',ok:null,delta:0,votes:{},disputed:false,left:0,funny:[],best:null,awards:[]};
 const tvs=new Set();
 let voiceBy=null; // игрок, чей телефон озвучивает ведущего
 const list=()=>[...players.values()];
 const online=p=>p.conns.size>0;
-const admin=()=>list().find(online)||null;
-function setTimer(sec,fn){clearTimeout(G.timer);const ms=sec*1000*SPEED;G.end=Date.now()+ms;G.total=ms;G.timer=fn?setTimeout(()=>{G.timer=null;fn();push()},ms):null}
+let host=null; // кому передали роль; если его нет на связи, ведёт первый из тех, кто онлайн
+const admin=()=>host&&online(host)&&list().includes(host)?host:list().find(online)||null;
+const talk=min=>Math.max(min,G.voice.length/11+3); // длинную шутку дослушиваем
+function setTimer(sec,fn){clearTimeout(G.timer);G.fn=fn;const ms=sec*1000*SPEED;G.end=Date.now()+ms;G.total=ms;G.timer=fn?setTimeout(()=>{G.timer=null;fn();push()},ms):null}
 function speak(t,voice){G.line=t;G.voice=voice||t;G.speak++}
+function base(p,a){
+  const v=voiceBy&&online(voiceBy)?voiceBy:null;
+  return {line:G.line,voice:G.voice,speak:G.speak,url:PUBLIC_URL,count:G.count,tone:G.tone,n:G.i+1,of:G.queue.length,
+   admin:a&&a.name,voiceId:v&&v.id,voiceName:v&&v.name,
+   players:list().map(x=>({id:x.id,name:x.name,score:x.score,on:online(x),out:!G.paused&&G.tried.has(x.id)})),
+   me:p?{id:p.id,name:p.name,score:p.score,admin:a===p,out:G.tried.has(p.id),voted:G.votes[p.id]!==undefined?String(G.votes[p.id]):null}:null};
+}
 function pub(p){
   const q=G.q,reveal=['result','final','best'].includes(G.phase)||G.phase==='vote', a=admin();
-  return {phase:G.phase,line:G.line,voice:G.voice,speak:G.speak,url:PUBLIC_URL,left:Math.max(0,G.end-Date.now()),total:G.total||1,
-   packs:Object.keys(packs).map(n=>({n,c:packs[n].length,on:G.packs.includes(n)})),count:G.count,tone:G.tone,
-   n:G.i+1,of:G.queue.length,q:q&&{q:q.q,p:q.p,cat:q.cat,a:reveal?q.a[0]:null},
+  if(G.paused)return Object.assign(base(p,a),{phase:'pause',pausedMs:Date.now()-G.paused.at,left:0,total:1,packs:[],q:null,who:null,whoId:null,funny:[],votes:{},awards:[]});
+  return Object.assign(base(p,a),{phase:G.phase,left:Math.max(0,G.end-Date.now()),total:G.total||1,
+   packs:Object.keys(packs).map(n=>({n,c:packs[n].length,on:G.packs.includes(n)})),
+   q:q&&{q:q.q,p:q.p,cat:q.cat,a:reveal?q.a[0]:null},
    who:G.who&&G.who.name,whoId:G.who&&G.who.id,ans:G.ans,ok:G.ok,delta:G.delta,disputed:G.disputed,
-   votes:Object.values(G.votes).reduce((r,v)=>{r[v]=(r[v]||0)+1;return r},{}),voted:Object.keys(G.votes).length,
-   funny:G.phase==='best'||G.phase==='final'?G.funny:[],best:G.best,awards:G.awards,
-   players:list().map(x=>({id:x.id,name:x.name,score:x.score,on:online(x),out:G.tried.has(x.id)})),
-   admin:a&&a.name,voiceId:voiceBy&&online(voiceBy)?voiceBy.id:null,voiceName:voiceBy&&online(voiceBy)?voiceBy.name:null,
-   me:p?{id:p.id,name:p.name,score:p.score,admin:a===p,out:G.tried.has(p.id),voted:G.votes[p.id]!==undefined?String(G.votes[p.id]):null}:null};
+   voted:Object.keys(G.votes).length,funny:G.phase==='best'||G.phase==='final'?G.funny:[],best:G.best,awards:G.awards});
 }
 const send=(res,o)=>res.write('data: '+JSON.stringify(o)+'\n\n');
 function push(){for(const r of tvs)send(r,pub(null));for(const p of players.values())for(const r of p.conns)send(r,pub(p))}
@@ -88,30 +89,35 @@ function start(){
   let fresh=pool.filter(q=>!used.has(q.q));
   if(fresh.length<G.count){pool.forEach(q=>used.delete(q.q));fresh=pool}
   G.queue=shuffle([...fresh]).slice(0,G.count);G.i=-1;G.q=null;G.funny=[];G.best=null;G.awards=[];
-  for(const p of list())Object.assign(p,{score:0,right:0,wrong:0,streak:0,maxStreak:0,buzz:0});
-  G.phase='intro';speak(say('hello'));setTimer(T.intro,next);
+  for(const p of list())Object.assign(p,{score:0,right:0,wrong:0,streak:0,maxStreak:0,buzz:0,badRow:0});
+  G.phase='intro';speak(say('hello'));setTimer(talk(T.intro),next);
 }
 function next(){
   G.i++; if(G.i>=G.queue.length)return finish();
   G.q=G.queue[G.i];used.add(G.q.q);saveUsed();
   Object.assign(G,{phase:'question',tried:new Set(),who:null,ans:'',ok:null,delta:0,votes:{},disputed:false});
-  speak(G.q.q,voiceQ(G.q.q));setTimer(20+G.q.q.length/12,nobody);
+  speak(G.q.q,voiceQ(G.q.q));G.asked=Date.now();setTimer(20+G.q.q.length/12,nobody);
 }
-function nobody(){G.phase='result';G.who=null;G.ok=null;G.ans='';G.delta=0;speak(say('none')+' Правильный ответ: '+voiceA(G.q.a[0])+'.');setTimer(T.result,next)}
+function nobody(){G.phase='result';G.who=null;G.ok=null;G.ans='';G.delta=0;speak(say('none')+' Правильный ответ: '+voiceA(G.q.a[0])+'.');setTimer(talk(T.result),next)}
 function buzz(p){
   if(G.phase!=='question'||G.tried.has(p.id))return;
-  G.left=Math.max(6000*SPEED,G.end-Date.now());G.who=p;p.buzz++;G.phase='answer';G.ans='';
+  G.left=Math.max(6000*SPEED,G.end-Date.now());G.who=p;p.buzz++;G.quick=Date.now()-G.asked<2500;G.phase='answer';G.ans='';
   speak(p.name+'!');setTimer(T.answer,()=>wrong(true));
 }
 function apply(p,d,right){p.score+=d;G.delta=d;if(right){p.right++;p.streak++;p.maxStreak=Math.max(p.maxStreak,p.streak)}else{p.wrong++;p.prev=p.streak;p.streak=0}}
 function correct(){
   apply(G.who,G.q.p,true);G.ok=true;G.phase='result';
-  const s=G.who.streak;speak(s>=3&&s%3===0?say('streak').replace('%n',s):say('good'));setTimer(T.result,next);
+  const p=G.who,s=p.streak;p.badRow=0;
+  speak(s>=3&&s%3===0?say('streak',p,s):p.score>=0&&p.score-G.delta<0?say('back',p):G.quick&&crypto.randomInt(2)?say('fast',p):say('good',p));
+  setTimer(talk(T.result),next);
 }
 function wrong(slow){
   apply(G.who,-G.q.p/2,false);G.ok=false;G.tried.add(G.who.id);G.phase='wrong';
   if(!slow&&G.ans.length>1)G.funny.push({q:G.q.q,a:G.ans,name:G.who.name,pid:G.who.id});
-  speak(say(slow?'slow':'bad'));setTimer(T.wrong,reopen);
+  const p=G.who,c=CAT[G.q.cat],r=crypto.randomInt(100);p.badRow=(p.badRow||0)+1;
+  speak(slow?say('slow',p):p.badRow>=3&&r<60?say('loser',p):p.score<=-400&&r<45?say('minus',p):
+    c&&G.tone==='spicy'&&r<40?fill(draw('c'+G.q.cat,c),p):say('bad',p));
+  setTimer(talk(T.wrong),reopen);
 }
 function reopen(){
   if(!list().some(p=>online(p)&&!G.tried.has(p.id)))return nobody();
@@ -133,7 +139,7 @@ function endVote(){
     if(was){p.right--;p.streak=Math.max(0,p.streak-1)}else{p.wrong--;p.streak=p.prev||0;G.funny=G.funny.filter(f=>!(f.pid===p.id&&f.q===G.q.q))}
     apply(p,now?G.q.p:-G.q.p/2,now);
   }
-  G.ok=now;G.phase='result';speak(now?'Стол решил: засчитано!':'Стол решил: не засчитано!');setTimer(T.result,next);
+  G.ok=now;G.phase='result';speak(say(now?'yes':'no',p));setTimer(talk(T.result),next);
 }
 function finish(){
   G.q=null;G.votes={};G.funny=shuffle(G.funny).slice(0,6);
@@ -145,13 +151,51 @@ function final(){
   const top=(k,t,min)=>{const m=Math.max(0,...list().map(p=>p[k]));if(m<min)return;G.awards.push({t,names:list().filter(p=>p[k]===m).map(p=>p.name).join(', '),v:m})};
   G.awards=[];top('maxStreak','Лучшая серия',2);top('buzz','Быстрый палец',1);top('wrong','Самый смелый',1);
   G.phase='final';clearTimeout(G.timer);G.end=0;
-  const w=list().sort((a,b)=>b.score-a.score)[0];speak(w?'Победитель вечера — '+w.name+'! С Новым годом!':'С Новым годом!');
+  const o=list().sort((a,b)=>b.score-a.score),w=o[0],l=o[o.length-1];
+  speak((w?'Победитель вечера — '+w.name+'! ':'')+(o.length>2&&l.score<w.score?say('last',l)+' ':'')+'С Новым годом!');
 }
-function lobby(){clearTimeout(G.timer);Object.assign(G,{phase:'lobby',q:null,who:null,end:0,line:'',votes:{},tried:new Set()});for(const [t,p] of players)if(!online(p))players.delete(t)}
+// ---------- перекур ----------
+function pause(){
+  if(G.paused||['lobby','final'].includes(G.phase))return;
+  G.paused={at:Date.now(),left:Math.max(0,G.end-Date.now())/1000/SPEED,fn:G.fn};clearTimeout(G.timer);
+  speak(say('pause'));
+  G.paused.chat=setInterval(()=>{const t=say('smoke');if(t){speak(t);push()}},75000*SPEED);
+}
+function unpause(){const p=G.paused;if(!p)return null;clearInterval(p.chat);G.paused=null;return p}
+function resume(){
+  const p=unpause();if(!p)return;
+  let t=say('resume');
+  if(G.phase==='question'){speak(t+' Вопрос: '+G.q.q,t+' Вопрос: '+voiceQ(G.q.q));G.asked=Date.now()}
+  else if(G.phase==='answer')speak(t+' Отвечает '+G.who.name+'!');
+  else speak(t);
+  // время на возвращение и на реплику; не меньше 15 секунд на вопрос или ответ
+  setTimer(G.voice.length/11+Math.max(p.left,['question','answer','vote','best'].includes(G.phase)?15:2),p.fn);
+}
+function lobby(){unpause();clearTimeout(G.timer);Object.assign(G,{phase:'lobby',q:null,who:null,end:0,line:'',votes:{},tried:new Set()});for(const [t,p] of players)if(!online(p))players.delete(t)}
 
+function leave(p){
+  for(const[t,x]of players)if(x===p)players.delete(t);
+  if(voiceBy===p)voiceBy=null; if(host===p)host=null;
+  delete G.votes[p.id];G.tried.delete(p.id);
+  for(const r of p.conns){r.write('event: gone\ndata: 1\n\n');r.end()} p.conns.clear();
+  if(!players.size)return lobby();
+  if(G.phase==='answer'&&G.who===p){ // отвечающий ушёл: вопрос снова открыт для остальных
+    if(G.paused){Object.assign(G,{phase:'question',who:null,ans:''});Object.assign(G.paused,{left:G.left/1000/SPEED,fn:nobody})}else reopen();
+  }else if(!G.paused)checkVotes();
+}
+function checkVotes(){
+  if(G.phase!=='vote'&&G.phase!=='best')return;
+  const on=list().filter(online);
+  if(on.length&&on.every(x=>G.votes[x.id]!==undefined))G.phase==='vote'?endVote():final();
+}
 function act(p,m){
   const isAdmin=admin()===p;
+  if(G.paused&&!['resume','lobby','voice','leave','host'].includes(m.t))return;
   switch(m.t){
+   case 'leave':leave(p);break;
+   case 'host':{const x=isAdmin&&list().find(y=>y.id===m.id&&online(y));if(x)host=x;break}
+   case 'pause':if(isAdmin)pause();break;
+   case 'resume':if(isAdmin)resume();break;
    case 'buzz':buzz(p);break;
    case 'voice':if(m.on)voiceBy=p;else if(voiceBy===p)voiceBy=null;break;
    case 'answer':if(G.phase==='answer'&&G.who===p){const a=String(m.a||'').trim().slice(0,60);if(!a)return;G.ans=a;judge(a,G.q.a)?correct():wrong(false)}break;
@@ -160,7 +204,7 @@ function act(p,m){
      if(G.phase==='vote'&&['yes','no'].includes(m.v))G.votes[p.id]=m.v;
      else if(G.phase==='best'&&G.funny[m.v]&&G.funny[m.v].pid!==p.id)G.votes[p.id]=+m.v;
      else return;
-     if(list().filter(online).every(x=>G.votes[x.id]!==undefined))G.phase==='vote'?endVote():final();
+     checkVotes();
      break;
    case 'set':if(!isAdmin||G.phase!=='lobby')return;
      if(Array.isArray(m.packs))G.packs=m.packs.filter(n=>packs[n]);
