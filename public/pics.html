@@ -2,29 +2,36 @@
 <style>
 *{box-sizing:border-box;margin:0}body{background:#0c2f29;color:#fff3da;font:17px/1.4 system-ui,sans-serif;padding:18px 16px 60px;max-width:560px;margin:0 auto}
 h1{font-size:28px;font-weight:900;line-height:1.15}h2{font-size:20px;margin:28px 0 10px}p{color:#c4d6c9;margin:8px 0 16px}label{display:block;font-weight:700;margin:14px 0 6px}
+select{font:600 17px system-ui;padding:13px 40px 13px 13px;border-radius:12px;border:2px solid #ffb02e;color:#1c2a26;width:100%;-webkit-appearance:none;appearance:none;background:#fff3da url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%231c2a26' stroke-width='2.5'/%3E%3C/svg%3E") no-repeat right 14px center}select+input{margin-top:8px}[hidden]{display:none!important}
 input[type=text]{font:600 17px system-ui;padding:13px;border-radius:12px;border:2px solid #ffb02e;background:#fff3da;color:#1c2a26;width:100%}
 button,.file{font:700 17px system-ui;padding:14px;border:0;border-radius:12px;background:#ffb02e;color:#2b1a00;width:100%;display:block;text-align:center;margin-top:14px}
 .file input{position:absolute;opacity:0;width:1px;height:1px}.file:focus-within{outline:3px solid #fff}button:disabled{opacity:.45}
 .c{display:flex;gap:12px;align-items:center;background:#1c4a41;border-radius:14px;padding:10px;margin-top:10px}.c img{width:84px;height:84px;object-fit:contain;background:#fff3da;border-radius:10px;flex:none}.c>div{flex:1;min-width:0}
 .c button{width:auto;margin:0;padding:10px 12px;font-size:14px;background:#0c2f29;color:#fff3da}.e{color:#ff9d8a;font-size:15px;min-height:20px}
 </style></head><body><h1>Картинки для угадайки</h1><p>Выбери картинки, подпиши каждую, и они появятся в игре отдельным набором. Гостям эту страницу не показывай: тут ответы.</p>
-<label for="cat">Набор</label><input type="text" id="cat" maxlength="40" list="cats"><datalist id="cats"></datalist>
+<label for="cat">Набор</label><select id="cat"></select><input type="text" id="cat2" maxlength="40" placeholder="Название нового набора" aria-label="Название нового набора" hidden>
 <label class="file">Выбрать картинки<input type="file" id="f" accept="image/*" multiple></label>
-<div id="new"></div><button id="save" hidden>Сохранить</button><div class="e" id="e" role="status"></div><div id="old"></div><datalist id="names"></datalist>
+<div id="new"></div><button id="save" hidden>Сохранить</button><div class="e" id="e" role="status"></div><div id="old"></div>
 <script>
 function $(i){return document.getElementById(i)}function el(t,p){var e=document.createElement(t);for(var k in p)e[k]=p[k];return e}
-var D={pics:[],names:[]},N=[];
+var D={pics:[],names:[]},N=[],NEW='+';
+function cat(){return $('cat').value===NEW?$('cat2').value.trim():$('cat').value}
+// имена персонажей предлагаем списком только для брейнрота
+function pickName(x){var br=$('cat').value===D.brainrot;x.s.hidden=!br;x.n.hidden=br&&x.s.value!==NEW;x.n.placeholder=br?'Другое имя':'Ответ'}
+function nameOf(x){return x.n.hidden?x.s.value:x.n.value.trim()}
+function pickCat(){$('cat2').hidden=$('cat').value!==NEW;N.forEach(pickName)}
+$('cat').onchange=function(){pickCat();if(this.value===NEW)$('cat2').focus()};
 function api(o){return fetch('/pics',{method:'POST',headers:{'x-elki':'1'},body:JSON.stringify(o)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw Error(j.e||'Ошибка');return j})})}
-function load(){return api({t:'list'}).then(function(d){D=d;if(!$('cat').value)$('cat').value=d.brainrot;
- var cs=[d.brainrot];d.pics.forEach(function(x){if(cs.indexOf(x.cat)<0)cs.push(x.cat)});
- $('cats').replaceChildren.apply($('cats'),cs.map(function(c){return el('option',{value:c})}));
- $('names').replaceChildren.apply($('names'),d.names.map(function(c){return el('option',{value:c})}));
+function load(){return api({t:'list'}).then(function(d){D=d;var cs=[d.brainrot,d.hybrid];d.pics.forEach(function(x){if(cs.indexOf(x.cat)<0)cs.push(x.cat)});
+ var c=$('cat'),was=c.value===NEW?$('cat2').value.trim():c.value,g=function(t,a){var e=el('optgroup',{label:t});a.forEach(function(x){e.append(el('option',{value:x,textContent:x}))});return e};
+ c.replaceChildren(g('С картинками',cs),g('Остальные наборы',d.cats.filter(function(x){return cs.indexOf(x)<0})),el('option',{value:NEW,textContent:'+ Новый набор…'}));
+ c.value=was||d.brainrot;if(!c.value)c.value=d.brainrot;pickCat();
  var o=$('old');o.replaceChildren();cs.forEach(function(c){var a=d.pics.filter(function(x){return x.cat===c});if(!a.length)return;o.append(el('h2',{textContent:c+': '+a.length}));
   a.forEach(function(x){var r=el('div',{className:'c'}),b=el('button',{textContent:'Удалить'}),t=el('div',{textContent:x.name});b.onclick=function(){if(confirm('Удалить «'+x.name+'»?'))api({t:'del',f:x.f}).then(load).catch(err)};r.append(el('img',{src:'/pic/'+x.f,alt:'',loading:'lazy'}),t,b);o.append(r)})})})}
 function err(e){$('e').textContent=e.message||e}
 function shrink(file){return new Promise(function(ok,no){var u=URL.createObjectURL(file),i=new Image();i.onload=function(){var k=Math.min(1,1000/Math.max(i.naturalWidth,i.naturalHeight)),c=el('canvas',{width:Math.max(1,Math.round(i.naturalWidth*k)),height:Math.max(1,Math.round(i.naturalHeight*k))}),x=c.getContext('2d');x.fillStyle='#fff3da';x.fillRect(0,0,c.width,c.height);x.drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.85))};i.onerror=function(){URL.revokeObjectURL(u);no(Error('Не открылась: '+file.name+'. Сохрани её как JPG или PNG.'))};i.src=u})}
-$('f').onchange=function(){$('e').textContent='';[].slice.call(this.files).forEach(function(f){shrink(f).then(function(d){var r=el('div',{className:'c'}),n=el('input',{type:'text',placeholder:'Имя персонажа',maxLength:120}),b=el('button',{textContent:'×',title:'Убрать',ariaLabel:'Убрать'}),w=el('div'),it={d:d,n:n,r:r};n.setAttribute('list','names');n.setAttribute('aria-label','Имя');w.append(n);b.onclick=function(){N.splice(N.indexOf(it),1);r.remove();$('save').hidden=!N.length};r.append(el('img',{src:d,alt:''}),w,b);$('new').append(r);N.push(it);$('save').hidden=false}).catch(err)});this.value=''};
-$('save').onclick=function(){var cat=$('cat').value.trim(),bad=N.filter(function(x){return!x.n.value.trim()});if(!cat)return err('Впиши название набора');if(bad.length){bad[0].n.focus();return err('Подпиши все картинки')}
- var b=this,done=0;b.disabled=true;$('e').textContent='Сохраняю…';(function go(){if(!N.length)return load().then(function(){b.disabled=false;b.hidden=true;$('e').textContent='Готово, добавлено: '+done});var x=N[0];return api({t:'add',cat:cat,name:x.n.value,data:x.d.split(',')[1]}).then(function(){N.shift();x.r.remove();done++;return go()})})().catch(function(e){b.disabled=false;err(e)})};
+$('f').onchange=function(){$('e').textContent='';[].slice.call(this.files).forEach(function(f){shrink(f).then(function(d){var r=el('div',{className:'c'}),n=el('input',{type:'text',placeholder:'Имя персонажа',maxLength:120}),b=el('button',{textContent:'×',title:'Убрать',ariaLabel:'Убрать'}),w=el('div'),s=el('select'),it={d:d,n:n,r:r,s:s};n.setAttribute('aria-label','Ответ');s.setAttribute('aria-label','Имя персонажа');s.append(el('option',{value:'',textContent:'Выбери имя'}));D.names.forEach(function(x){s.append(el('option',{value:x,textContent:x}))});s.append(el('option',{value:NEW,textContent:'Другое имя…'}));s.onchange=function(){pickName(it);if(s.value===NEW)n.focus()};w.append(s,n);pickName(it);b.onclick=function(){N.splice(N.indexOf(it),1);r.remove();$('save').hidden=!N.length};r.append(el('img',{src:d,alt:''}),w,b);$('new').append(r);N.push(it);$('save').hidden=false}).catch(err)});this.value=''};
+$('save').onclick=function(){var ct=cat(),bad=N.filter(function(x){return!nameOf(x)});if(!ct)return err('Впиши название набора');if(bad.length){(bad[0].n.hidden?bad[0].s:bad[0].n).focus();return err('Подпиши все картинки')}
+ var b=this,done=0;b.disabled=true;$('e').textContent='Сохраняю…';(function go(){if(!N.length)return load().then(function(){b.disabled=false;b.hidden=true;$('e').textContent='Готово, добавлено: '+done});var x=N[0];return api({t:'add',cat:ct,name:nameOf(x),data:x.d.split(',')[1]}).then(function(){N.shift();x.r.remove();done++;return go()})})().catch(function(e){b.disabled=false;err(e)})};
 load().catch(err);
 </script></body></html>

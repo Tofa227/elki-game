@@ -255,7 +255,7 @@ function picsApi(m){
     pics.push({f,name,cat});savePics();return[200,{}];
   }
   if(m.t==='del'){const i=pics.findIndex(x=>x.f===m.f);if(i>=0){const[x]=pics.splice(i,1);fs.rmSync(path.join(PICS,x.f),{force:true});savePics()}return[200,{}]}
-  return[200,{pics,brainrot:BRAINROT,names:NAMES.map(n=>split(n)[0])}];
+  return[200,{pics,cats:Object.keys(packs),hybrid:HYBRID,brainrot:BRAINROT,names:NAMES.map(n=>split(n)[0])}];
 }
 
 // ---------- http ----------
