@@ -61,6 +61,7 @@ const T={answer:25,wrong:7,vote:15,result:9,intro:7,best:25};
 const players=new Map(); // token -> игрок
 const G={phase:'lobby',packs:Object.keys(packs),count:15,tone:'spicy',queue:[],i:-1,q:null,timer:null,end:0,line:'',speak:0,tried:new Set(),who:null,ans:'',ok:null,delta:0,votes:{},disputed:false,left:0,funny:[],best:null,awards:[]};
 const tvs=new Set();
+let voiceBy=null; // игрок, чей телефон озвучивает ведущего
 const list=()=>[...players.values()];
 const online=p=>p.conns.size>0;
 const admin=()=>list().find(online)||null;
@@ -75,7 +76,7 @@ function pub(p){
    votes:Object.values(G.votes).reduce((r,v)=>{r[v]=(r[v]||0)+1;return r},{}),voted:Object.keys(G.votes).length,
    funny:G.phase==='best'||G.phase==='final'?G.funny:[],best:G.best,awards:G.awards,
    players:list().map(x=>({id:x.id,name:x.name,score:x.score,on:online(x),out:G.tried.has(x.id)})),
-   admin:a&&a.name,
+   admin:a&&a.name,voiceId:voiceBy&&online(voiceBy)?voiceBy.id:null,voiceName:voiceBy&&online(voiceBy)?voiceBy.name:null,
    me:p?{id:p.id,name:p.name,score:p.score,admin:a===p,out:G.tried.has(p.id),voted:G.votes[p.id]!==undefined?String(G.votes[p.id]):null}:null};
 }
 const send=(res,o)=>res.write('data: '+JSON.stringify(o)+'\n\n');
@@ -152,6 +153,7 @@ function act(p,m){
   const isAdmin=admin()===p;
   switch(m.t){
    case 'buzz':buzz(p);break;
+   case 'voice':if(m.on)voiceBy=p;else if(voiceBy===p)voiceBy=null;break;
    case 'answer':if(G.phase==='answer'&&G.who===p){const a=String(m.a||'').trim().slice(0,60);if(!a)return;G.ans=a;judge(a,G.q.a)?correct():wrong(false)}break;
    case 'dispute':dispute(p);break;
    case 'vote':
