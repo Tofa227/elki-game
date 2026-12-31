@@ -26,7 +26,7 @@ const split=t=>t.split(';').map(x=>x.trim()).filter(Boolean);
 function loadPics(){
   for(const n in packs){packs[n]=packs[n].filter(q=>!q.img);if(!packs[n].length)delete packs[n]}
   for(const x of [...own,...pics])(packs[x.cat]=packs[x.cat]||[]).push({id:x.f,img:x.f,cat:x.cat,p:200,
-    q:x.cat===BRAINROT?'Как зовут этого персонажа?':x.cat===HYBRID?'Что это за гибрид? Назови одним словом.':'Кто или что на картинке?',how:x.how,by:x.by,a:split(NAMES.find(n=>split(n)[0]===x.name)||x.name)});
+    q:x.cat===BRAINROT?'Как зовут этого персонажа?':x.cat===HYBRID?'Что это за гибрид? Назови одним словом.':'Кто или что на картинке?',how:x.how,by:x.by,mine:pics.includes(x),a:split(NAMES.find(n=>split(n)[0]===x.name)||x.name)});
 }
 const uid=q=>q.id||q.q;
 let used=new Set(); try{used=new Set(JSON.parse(fs.readFileSync(USED,'utf8')))}catch(e){}
@@ -108,7 +108,8 @@ function start(){
   if(!pool.length)return;
   let fresh=pool.filter(q=>!used.has(uid(q)));
   if(fresh.length<G.count){pool.forEach(q=>used.delete(uid(q)));fresh=pool}
-  G.queue=shuffle([...fresh]).slice(0,G.count);G.i=-1;G.q=null;G.funny=[];G.best=null;G.awards=[];
+  // сначала фото, которые загрузили сами, потом всё остальное
+  G.queue=[...shuffle(fresh.filter(q=>q.mine)),...shuffle(fresh.filter(q=>!q.mine))].slice(0,G.count);G.i=-1;G.q=null;G.funny=[];G.best=null;G.awards=[];
   for(const p of list())Object.assign(p,{score:0,right:0,wrong:0,streak:0,maxStreak:0,buzz:0,badRow:0});
   G.phase='intro';speak(say('hello'));setTimer(talk(T.intro),next);
 }
