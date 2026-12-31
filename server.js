@@ -17,6 +17,16 @@ for(const file of ['questions.txt','my-questions.txt']){let cur=file==='question
   if(!q||!a){console.log('Пропустил строку:',s);continue}
   (packs[cur]=packs[cur]||[]).push({q,a:a.split(';').map(x=>x.trim()).filter(Boolean),p:+p||200,cat:cur});
  }}
+// картинки: файлы лежат в my-pics, в GitHub не попадают
+const {BRAINROT,NAMES}=require('./names.js'), PICS=path.join(DIR,'my-pics'), PLIST=path.join(PICS,'list.json');
+let pics=[]; try{pics=JSON.parse(fs.readFileSync(PLIST,'utf8'))}catch(e){}
+const split=t=>t.split(';').map(x=>x.trim()).filter(Boolean);
+function loadPics(){
+  for(const n in packs){packs[n]=packs[n].filter(q=>!q.img);if(!packs[n].length)delete packs[n]}
+  for(const x of pics)(packs[x.cat]=packs[x.cat]||[]).push({id:x.f,img:x.f,cat:x.cat,p:200,
+    q:x.cat===BRAINROT?'Как зовут этого персонажа?':'Кто или что на картинке?',a:split(NAMES.find(n=>split(n)[0]===x.name)||x.name)});
+}
+const uid=q=>q.id||q.q;
 let used=new Set(); try{used=new Set(JSON.parse(fs.readFileSync(USED,'utf8')))}catch(e){}
 const saveUsed=()=>fs.writeFile(USED,JSON.stringify([...used]),()=>{});
 
@@ -28,12 +38,15 @@ function lev(a,b){let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i+
 // похожие, но разные слова: их нельзя принимать за опечатку
 const KNOWN=new Set('ирак замбия словения австрия нигер нигерия ливия исландия гвинея эстония ирландия маврикий мавритания'.split(' '));
 for(const q of Object.values(packs).flat())for(const v of q.a)for(const w of norm(v).split(' '))KNOWN.add(w);
+loadPics(); // после KNOWN: выдуманные имена не должны мешать опечаткам
 function near(w,t){ // w — слово игрока, t — эталон
   if(w===t)return true; if(/\d/.test(t)||t.length<4||KNOWN.has(w))return false;
   return lev(w,t)<=(t.length>=8?2:1);
 }
-function judge(ans,variants){
+function judge(ans,variants,loose){
   const n=norm(ans); if(!n)return false;
+  // имена персонажей каждый пишет по-своему: разрешаем ошибку в каждой пятой букве
+  if(loose&&variants.some(v=>{const t=norm(v).replace(/ /g,'');return t.length>5&&lev(n.replace(/ /g,''),t)<=t.length/5}))return true;
   let words=n.split(' ').filter(w=>!FILL.has(w)); if(!words.length)words=n.split(' ');
   return variants.some(v=>{const t=norm(v); if(near(n.replace(/ /g,''),t.replace(/ /g,'')))return true;
     if(words.length>6)return false;
@@ -77,7 +90,7 @@ function pub(p){
   if(G.paused)return Object.assign(base(p,a),{phase:'pause',pausedMs:Date.now()-G.paused.at,left:0,total:1,packs:[],q:null,who:null,whoId:null,funny:[],votes:{},awards:[]});
   return Object.assign(base(p,a),{phase:G.phase,left:Math.max(0,G.end-Date.now()),total:G.total||1,
    packs:Object.keys(packs).map(n=>({n,c:packs[n].length,on:G.packs.includes(n)})),
-   q:q&&{q:q.q,p:q.p,cat:q.cat,a:reveal?q.a[0]:null},
+   q:q&&{q:q.q,p:q.p,cat:q.cat,a:reveal?q.a[0]:null,img:q.img||null},
    who:G.who&&G.who.name,whoId:G.who&&G.who.id,ans:G.ans,ok:G.ok,delta:G.delta,disputed:G.disputed,
    voted:Object.keys(G.votes).length,funny:G.phase==='best'||G.phase==='final'?G.funny:[],best:G.best,awards:G.awards});
 }
@@ -87,15 +100,15 @@ function push(){for(const r of tvs)send(r,pub(null));for(const p of players.valu
 function start(){
   let pool=[]; for(const n of G.packs)pool.push(...(packs[n]||[]));
   if(!pool.length)return;
-  let fresh=pool.filter(q=>!used.has(q.q));
-  if(fresh.length<G.count){pool.forEach(q=>used.delete(q.q));fresh=pool}
+  let fresh=pool.filter(q=>!used.has(uid(q)));
+  if(fresh.length<G.count){pool.forEach(q=>used.delete(uid(q)));fresh=pool}
   G.queue=shuffle([...fresh]).slice(0,G.count);G.i=-1;G.q=null;G.funny=[];G.best=null;G.awards=[];
   for(const p of list())Object.assign(p,{score:0,right:0,wrong:0,streak:0,maxStreak:0,buzz:0,badRow:0});
   G.phase='intro';speak(say('hello'));setTimer(talk(T.intro),next);
 }
 function next(){
   G.i++; if(G.i>=G.queue.length)return finish();
-  G.q=G.queue[G.i];used.add(G.q.q);saveUsed();
+  G.q=G.queue[G.i];used.add(uid(G.q));saveUsed();
   Object.assign(G,{phase:'question',tried:new Set(),who:null,ans:'',ok:null,delta:0,votes:{},disputed:false});
   speak(G.q.q,voiceQ(G.q.q));G.asked=Date.now();setTimer(20+G.q.q.length/12,nobody);
 }
@@ -114,7 +127,7 @@ function correct(){
 }
 function wrong(slow){
   apply(G.who,-G.q.p/2,false);G.ok=false;G.tried.add(G.who.id);G.phase='wrong';
-  if(!slow&&G.ans.length>1)G.funny.push({q:G.q.q,a:G.ans,name:G.who.name,pid:G.who.id});
+  if(!slow&&G.ans.length>1)G.funny.push({k:uid(G.q),q:G.q.q,a:G.ans,name:G.who.name,pid:G.who.id});
   const p=G.who,c=CAT[G.q.cat],r=crypto.randomInt(100);p.badRow=(p.badRow||0)+1;
   speak(slow?say('slow',p):p.badRow>=3&&r<60?say('loser',p):p.score<=-400&&r<45?say('minus',p):
     c&&G.tone==='spicy'&&r<40?fill(draw('c'+G.q.cat,c),p):say('bad',p));
@@ -137,7 +150,7 @@ function endVote(){
   const now=yes===no?was:yes>no;
   if(now!==was){
     p.score-=G.delta;
-    if(was){p.right--;p.streak=Math.max(0,p.streak-1)}else{p.wrong--;p.streak=p.prev||0;G.funny=G.funny.filter(f=>!(f.pid===p.id&&f.q===G.q.q))}
+    if(was){p.right--;p.streak=Math.max(0,p.streak-1)}else{p.wrong--;p.streak=p.prev||0;G.funny=G.funny.filter(f=>!(f.pid===p.id&&f.k===uid(G.q)))}
     apply(p,now?G.q.p:-G.q.p/2,now);
   }
   G.ok=now;G.phase='result';speak(say(now?'yes':'no',p));setTimer(talk(T.result),next);
@@ -199,7 +212,7 @@ function act(p,m){
    case 'resume':if(isAdmin)resume();break;
    case 'buzz':buzz(p);break;
    case 'voice':if(m.on)voiceBy=p;else if(voiceBy===p)voiceBy=null;break;
-   case 'answer':if(G.phase==='answer'&&G.who===p){const a=String(m.a||'').trim().slice(0,60);if(!a)return;G.ans=a;judge(a,G.q.a)?correct():wrong(false)}break;
+   case 'answer':if(G.phase==='answer'&&G.who===p){const a=String(m.a||'').trim().slice(0,60);if(!a)return;G.ans=a;judge(a,G.q.a,!!G.q.img)?correct():wrong(false)}break;
    case 'dispute':dispute(p);break;
    case 'vote':
      if(G.phase==='vote'&&['yes','no'].includes(m.v))G.votes[p.id]=m.v;
@@ -219,15 +232,40 @@ function act(p,m){
   push();
 }
 
+// ---------- картинки ----------
+function savePics(){fs.mkdirSync(PICS,{recursive:true});fs.writeFileSync(PLIST+'.tmp',JSON.stringify(pics));fs.renameSync(PLIST+'.tmp',PLIST);
+  const had=new Set(Object.keys(packs));loadPics();
+  for(const n of Object.keys(packs))if(!had.has(n))G.packs.push(n);
+  G.packs=G.packs.filter(n=>packs[n]);push()}
+function picsApi(m){
+  if(m.t==='add'){
+    const name=String(m.name||'').replace(/[\s|]+/g,' ').trim().slice(0,120),cat=String(m.cat||'').replace(/[\s|\[\]]+/g,' ').trim().slice(0,40);
+    const d=Buffer.from(String(m.data||''),'base64');
+    if(!split(name).length||!cat)return[400,{e:'Нужны имя и набор'}];
+    if(pics.length>=300)return[400,{e:'Уже 300 картинок, удали лишние'}];
+    if(d.length<100||d[0]!==0xff||d[1]!==0xd8||d[2]!==0xff)return[400,{e:'Это не картинка'}];
+    const f=crypto.randomBytes(8).toString('hex')+'.jpg'; // имя файла не выдаёт ответ
+    fs.mkdirSync(PICS,{recursive:true});fs.writeFileSync(path.join(PICS,f),d);
+    pics.push({f,name,cat});savePics();return[200,{}];
+  }
+  if(m.t==='del'){const i=pics.findIndex(x=>x.f===m.f);if(i>=0){const[x]=pics.splice(i,1);fs.rmSync(path.join(PICS,x.f),{force:true});savePics()}return[200,{}]}
+  return[200,{pics,brainrot:BRAINROT,names:NAMES.map(n=>split(n)[0])}];
+}
+
 // ---------- http ----------
 const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8'};
 const srv=http.createServer((req,res)=>{
   const u=new URL(req.url,'http://x');
   if(req.method==='POST'){
-    let b='';req.on('data',d=>{b+=d;if(b.length>5000)req.destroy()});
+    const max=u.pathname==='/pics'?3e6:5000;
+    let b='';req.setEncoding('utf8');req.on('data',d=>{b+=d;if(b.length>max)req.destroy()});
     req.on('end',()=>{let m;try{m=JSON.parse(b)}catch(e){m=null}
       const out=(c,o)=>{res.writeHead(c,{'Content-Type':'application/json'});res.end(JSON.stringify(o))};
       if(!m||typeof m!=='object')return out(400,{});
+      if(u.pathname==='/pics'){
+        if(!req.headers['x-elki'])return out(403,{}); // чужой сайт такой заголовок не пришлёт
+        try{return out(...picsApi(m))}catch(e){console.log(e);return out(500,{e:'Не смог сохранить на сервере'})}
+      }
       if(u.pathname==='/join'){
         const name=String(m.name||'').replace(/\s+/g,' ').trim().slice(0,14);
         if(!name)return out(400,{e:'Напиши имя'});
@@ -252,7 +290,9 @@ const srv=http.createServer((req,res)=>{
       if(p&&!online(p))setTimeout(()=>{if(!online(p)&&G.phase==='lobby'){for(const[t,x]of players)if(x===p)players.delete(t);push()}},60000)});
     return;
   }
-  const f={'/':'phone.html','/tv':'tv.html','/qr.js':'qr.js','/voice.js':'voice.js'}[u.pathname];
+  const pm=u.pathname.match(/^\/pic\/([0-9a-f]{16}\.jpg)$/);
+  if(pm)return fs.readFile(path.join(PICS,pm[1]),(e,d)=>{if(e){res.writeHead(404);return res.end()}res.writeHead(200,{'Content-Type':'image/jpeg','X-Content-Type-Options':'nosniff','Cache-Control':'max-age=86400'});res.end(d)});
+  const f={'/':'phone.html','/pics':'pics.html','/tv':'tv.html','/qr.js':'qr.js','/voice.js':'voice.js'}[u.pathname];
   if(!f){res.writeHead(404);return res.end('404')}
   fs.readFile(path.join(DIR,'public',f),(e,d)=>{if(e){res.writeHead(500);return res.end()}res.writeHead(200,{'Content-Type':MIME[path.extname(f)],'Cache-Control':'no-cache'});res.end(d)});
 });
