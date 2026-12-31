@@ -20,11 +20,13 @@ for(const file of ['questions.txt','my-questions.txt']){let cur=file==='question
 // картинки: файлы лежат в my-pics, в GitHub не попадают
 const {BRAINROT,NAMES}=require('./names.js'), PICS=path.join(DIR,'my-pics'), PLIST=path.join(PICS,'list.json');
 let pics=[]; try{pics=JSON.parse(fs.readFileSync(PLIST,'utf8'))}catch(e){}
+const OWN=path.join(DIR,'pics'); let own=[]; try{own=JSON.parse(fs.readFileSync(path.join(OWN,'list.json'),'utf8'))}catch(e){} // набор «Гибриды», идёт с игрой
+const HYBRID='Гибриды';
 const split=t=>t.split(';').map(x=>x.trim()).filter(Boolean);
 function loadPics(){
   for(const n in packs){packs[n]=packs[n].filter(q=>!q.img);if(!packs[n].length)delete packs[n]}
-  for(const x of pics)(packs[x.cat]=packs[x.cat]||[]).push({id:x.f,img:x.f,cat:x.cat,p:200,
-    q:x.cat===BRAINROT?'Как зовут этого персонажа?':'Кто или что на картинке?',a:split(NAMES.find(n=>split(n)[0]===x.name)||x.name)});
+  for(const x of [...own,...pics])(packs[x.cat]=packs[x.cat]||[]).push({id:x.f,img:x.f,cat:x.cat,p:200,
+    q:x.cat===BRAINROT?'Как зовут этого персонажа?':x.cat===HYBRID?'Что это за гибрид? Назови одним словом.':'Кто или что на картинке?',how:x.how,a:split(NAMES.find(n=>split(n)[0]===x.name)||x.name)});
 }
 const uid=q=>q.id||q.q;
 let used=new Set(); try{used=new Set(JSON.parse(fs.readFileSync(USED,'utf8')))}catch(e){}
@@ -43,8 +45,12 @@ function near(w,t){ // w — слово игрока, t — эталон
   if(w===t)return true; if(/\d/.test(t)||t.length<4||KNOWN.has(w))return false;
   return lev(w,t)<=(t.length>=8?2:1);
 }
-function judge(ans,variants,loose){
+function judge(ans,variants,loose,how){
   const n=norm(ans); if(!n)return false;
+  if(how){ // гибрид: «ананас» вместо «бананас» — это часть слова, а не опечатка
+    const w=n.replace(/ /g,''),best=Math.min(...variants.map(v=>lev(w,norm(v).replace(/ /g,''))));
+    if(best&&how.split('+').some(x=>lev(w,norm(x))<=best))return false;
+  }
   // имена персонажей каждый пишет по-своему: разрешаем ошибку в каждой пятой букве
   if(loose&&variants.some(v=>{const t=norm(v).replace(/ /g,'');return t.length>5&&lev(n.replace(/ /g,''),t)<=t.length/5}))return true;
   let words=n.split(' ').filter(w=>!FILL.has(w)); if(!words.length)words=n.split(' ');
@@ -90,7 +96,7 @@ function pub(p){
   if(G.paused)return Object.assign(base(p,a),{phase:'pause',pausedMs:Date.now()-G.paused.at,left:0,total:1,packs:[],q:null,who:null,whoId:null,funny:[],votes:{},awards:[]});
   return Object.assign(base(p,a),{phase:G.phase,left:Math.max(0,G.end-Date.now()),total:G.total||1,
    packs:Object.keys(packs).map(n=>({n,c:packs[n].length,on:G.packs.includes(n)})),
-   q:q&&{q:q.q,p:q.p,cat:q.cat,a:reveal?q.a[0]:null,img:q.img||null},
+   q:q&&{q:q.q,p:q.p,cat:q.cat,a:reveal?q.a[0]:null,img:q.img||null,how:reveal&&q.how||null},
    who:G.who&&G.who.name,whoId:G.who&&G.who.id,ans:G.ans,ok:G.ok,delta:G.delta,disputed:G.disputed,
    voted:Object.keys(G.votes).length,funny:G.phase==='best'||G.phase==='final'?G.funny:[],best:G.best,awards:G.awards});
 }
@@ -112,7 +118,7 @@ function next(){
   Object.assign(G,{phase:'question',tried:new Set(),who:null,ans:'',ok:null,delta:0,votes:{},disputed:false});
   speak(G.q.q,voiceQ(G.q.q));G.asked=Date.now();setTimer(20+G.q.q.length/12,nobody);
 }
-function nobody(){G.phase='result';G.who=null;G.ok=null;G.ans='';G.delta=0;speak(say('none')+' Правильный ответ: '+voiceA(G.q.a[0])+'.');setTimer(talk(T.result),next)}
+function nobody(){G.phase='result';G.who=null;G.ok=null;G.ans='';G.delta=0;speak(say('none')+' Правильный ответ: '+voiceA(G.q.a[0])+'.'+(G.q.how?' '+G.q.how.replace('+','плюс')+'.':''));setTimer(talk(T.result),next)}
 function buzz(p){
   if(G.phase!=='question'||G.tried.has(p.id))return;
   G.left=Math.max(6000*SPEED,G.end-Date.now());G.who=p;p.buzz++;G.quick=Date.now()-G.asked<2500;G.phase='answer';G.ans='';
@@ -212,7 +218,7 @@ function act(p,m){
    case 'resume':if(isAdmin)resume();break;
    case 'buzz':buzz(p);break;
    case 'voice':if(m.on)voiceBy=p;else if(voiceBy===p)voiceBy=null;break;
-   case 'answer':if(G.phase==='answer'&&G.who===p){const a=String(m.a||'').trim().slice(0,60);if(!a)return;G.ans=a;judge(a,G.q.a,!!G.q.img)?correct():wrong(false)}break;
+   case 'answer':if(G.phase==='answer'&&G.who===p){const a=String(m.a||'').trim().slice(0,60);if(!a)return;G.ans=a;judge(a,G.q.a,!!G.q.img,G.q.how)?correct():wrong(false)}break;
    case 'dispute':dispute(p);break;
    case 'vote':
      if(G.phase==='vote'&&['yes','no'].includes(m.v))G.votes[p.id]=m.v;
@@ -291,7 +297,7 @@ const srv=http.createServer((req,res)=>{
     return;
   }
   const pm=u.pathname.match(/^\/pic\/([0-9a-f]{16}\.jpg)$/);
-  if(pm)return fs.readFile(path.join(PICS,pm[1]),(e,d)=>{if(e){res.writeHead(404);return res.end()}res.writeHead(200,{'Content-Type':'image/jpeg','X-Content-Type-Options':'nosniff','Cache-Control':'max-age=86400'});res.end(d)});
+  if(pm)return fs.readFile(path.join(own.some(x=>x.f===pm[1])?OWN:PICS,pm[1]),(e,d)=>{if(e){res.writeHead(404);return res.end()}res.writeHead(200,{'Content-Type':'image/jpeg','X-Content-Type-Options':'nosniff','Cache-Control':'max-age=86400'});res.end(d)});
   const f={'/':'phone.html','/pics':'pics.html','/tv':'tv.html','/qr.js':'qr.js','/voice.js':'voice.js'}[u.pathname];
   if(!f){res.writeHead(404);return res.end('404')}
   fs.readFile(path.join(DIR,'public',f),(e,d)=>{if(e){res.writeHead(500);return res.end()}res.writeHead(200,{'Content-Type':MIME[path.extname(f)],'Cache-Control':'no-cache'});res.end(d)});
