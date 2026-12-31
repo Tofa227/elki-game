@@ -34,12 +34,12 @@ h1{font-size:6vw;line-height:1;font-weight:900}.q{font-size:4.2vw;line-height:1.
 <svg viewBox="0 0 200 230" aria-hidden="true"><ellipse cx="100" cy="215" rx="85" ry="60" fill="#fff"/><path d="M30 178q70 30 140 0l6 20q-76 32-152 0z" fill="#e5322f"/><path d="M120 190l26 38h-26l-14-34z" fill="#c42523"/><circle cx="100" cy="105" r="68" fill="#fff"/><path d="M48 58l10-52h84l10 52z" fill="#8fa9b5"/><path d="M42 52h116v13H42z" fill="#6f8b98"/><path d="M58 8q42-26 84 0" fill="none" stroke="#6f8b98" stroke-width="5"/><circle cx="76" cy="92" r="8" fill="#1c2a26"/><circle cx="124" cy="92" r="8" fill="#1c2a26"/><path d="M64 76l22 4M136 72l-22 8" stroke="#1c2a26" stroke-width="5" stroke-linecap="round"/><path d="M98 98l48 9-46 9z" fill="#ff8a1f"/><ellipse id="mouth" cx="96" cy="136" rx="17" ry="8" fill="#5a1717"/></svg></div>
 <div id="main"></div></div><div id="pl"></div>
 <div id="go"><h1>Ёлки-Кнопки</h1><p class="sub">Экран для телевизора. Одно нажатие включает звук и голос ведущего.</p><button id="gb" autofocus>Включить экран</button><p class="sub" id="vo"></p></div>
-<script src="/qr.js"></script><script>
+<script src="/qr.js"></script><script src="/voice.js"></script><script>
 function $(i){return document.getElementById(i)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return'&#'+c.charCodeAt(0)+';'})}
 var pAt=0,S=null,spoken=-1,live=false,ac=null,end=0,prev='',key='',syn=window.speechSynthesis;
 $('lights').innerHTML=new Array(25).join('<i></i>');
-function ruVoice(){if(!syn)return null;var v=syn.getVoices().filter(function(x){return/^ru/i.test(x.lang)});return v.filter(function(x){return/google|natural|online/i.test(x.name)})[0]||v[0]||null}
+var ruVoice=Voice.ru;
 function voMsg(){var m='',v;if(!syn||!window.SpeechSynthesisUtterance)m='Этот браузер не умеет озвучку. Включи её на телефоне: кнопка «Озвучка» вверху экрана игрока.';
  else if(!(v=syn.getVoices()).length)m='Браузер озвучку умеет, но голосов пока не показал. Жми кнопку, всё равно попробую говорить.';
  else if(!ruVoice())m='Голосов в системе: '+v.length+', русского среди них нет. Его надо скачать в настройках синтеза речи.';
@@ -47,7 +47,7 @@ function voMsg(){var m='',v;if(!syn||!window.SpeechSynthesisUtterance)m='Это�
  $('vo').textContent=m}
 if(syn)syn.onvoiceschanged=voMsg;setTimeout(voMsg,1200);var voN=0,voT=setInterval(function(){voMsg();if(++voN>15||live)clearInterval(voT)},2000);
 function say(t){var h=$('host');h.className='talk';clearTimeout(say.t);say.t=setTimeout(function(){h.className=''},600+t.length*65);
- if(S&&S.voiceId){if(syn)syn.cancel();return}if(!syn||!window.SpeechSynthesisUtterance)return;syn.cancel();var v=ruVoice();if(!v&&syn.getVoices().length)return;var u=new SpeechSynthesisUtterance(t);if(v)u.voice=v;u.lang='ru-RU';u.rate=1.08;u.pitch=.85;u.onend=function(){h.className=''};syn.speak(u)}
+ if(S&&S.voiceId){Voice.stop();return}Voice.say(t,function(){h.className=''})}
 function beep(a,type){if(!ac)return;a.forEach(function(n){var o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+n[1];o.type=type||'triangle';o.frequency.value=n[0];g.gain.setValueAtTime(.2,t);g.gain.exponentialRampToValueAtTime(.001,t+n[2]);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+n[2])})}
 $('gb').onclick=function(){live=true;try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}$('go').style.display='none';beep([[523,0,.2],[659,.12,.2],[784,.24,.4]]);var d=document.documentElement;if(d.requestFullscreen)d.requestFullscreen().catch(function(){});if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(function(){});if(S)draw()};
 function sounds(s){var k=s.phase+s.n;if(k===prev)return;prev=k;

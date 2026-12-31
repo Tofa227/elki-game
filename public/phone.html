@@ -14,9 +14,9 @@ button.alt{background:#1c4a41;color:#fff3da}button.no{background:#d93636;color:#
 .chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.chips button{width:auto;padding:11px 14px;font-size:15px;background:#1c4a41;color:#c4d6c9}.chips .on{background:#ffb02e;color:#2b1a00}
 .two{display:flex;flex-wrap:wrap;gap:10px;margin-top:34px}.two button{font-size:15px;padding:12px;width:auto;flex:1 1 40%}
 .lab{font-weight:700;text-align:left}.err{color:#ff9d8a;min-height:24px}
-</style></head><body><div id="top"></div><main id="m"></main><script>
+</style></head><body><div id="top"></div><main id="m"></main><script src="/voice.js"></script><script>
 var K='elki_token',mem=null,token=null,S=null,es=null,key='',picking=false,spoken=null,syn=window.speechSynthesis;
-function say(t){if(!syn||!window.SpeechSynthesisUtterance)return;syn.cancel();clearTimeout(say.t);say.t=setTimeout(function(){var v=syn.getVoices().filter(function(x){return/^ru/i.test(x.lang)})[0],u=new SpeechSynthesisUtterance(t);if(v)u.voice=v;u.lang='ru-RU';u.rate=1.05;u.pitch=.85;say.u=u;syn.speak(u)},80)}
+var say=Voice.say;
 function voice(s){if(spoken===null)spoken=s.speak;if(s.speak!==spoken){spoken=s.speak;if(s.voiceId===s.me.id&&s.line)say(s.voice||s.line)}}
 try{token=localStorage.getItem(K)}catch(e){}
 function $(i){return document.getElementById(i)}
@@ -34,7 +34,7 @@ var TONE={kind:'Добрые шутки',spicy:'С подколом',none:'Бе�
 function chips(a,f){return'<div class="chips">'+a.map(function(x){return'<button data-'+f+'="'+esc(x[0])+'" class="'+(x[2]?'on':'')+'">'+esc(x[1])+'</button>'}).join('')+'</div>'}
 function draw(){var s=S,me=s.me,h='',mine=s.whoId===me.id;
  if(!me.admin)picking=false;voice(s);var on=s.voiceId===me.id;
- $('top').innerHTML='<span>'+esc(me.name)+(me.admin?' (ведущий)':'')+'</span>'+(syn?'<button id="vb" class="'+(on?'on':'')+'" aria-pressed="'+on+'">Озвучка: '+(on?'вкл':'выкл')+'</button>':'')+'<b>'+me.score+'</b>';
+ $('top').innerHTML='<span>'+esc(me.name)+(me.admin?' (ведущий)':'')+'</span>'+(Voice.ok?'<button id="vb" class="'+(on?'on':'')+'" aria-pressed="'+on+'">Озвучка: '+(on?'вкл':'выкл')+'</button>':'')+'<b>'+me.score+'</b>';
  var k=[s.phase,s.n,s.whoId,me.out,me.voted,me.admin,s.disputed,picking,picking?JSON.stringify(s.players.map(function(p){return[p.id,p.on]})):'',s.phase==='lobby'?JSON.stringify([s.packs,s.count,s.tone,s.players.length]):''].join('|');
  if(k===key)return;key=k;
  if(picking){var ps=s.players.filter(function(p){return p.on&&p.id!==me.id});h='<h2>Кому передать роль ведущего?</h2>'+(ps.length?ps.map(function(p){return'<button data-host="'+p.id+'">'+esc(p.name)+'</button>'}).join(''):'<p>Пока некому: за столом только ты</p>')+'<button class="alt" data-go="nopick">Отмена</button>'}
@@ -56,7 +56,7 @@ function draw(){var s=S,me=s.me,h='',mine=s.whoId===me.id;
  var b=$('buzz');if(b){b.onpointerdown=function(){act({t:'buzz'});if(navigator.vibrate)navigator.vibrate(60)};b.onclick=function(e){if(e.detail===0)act({t:'buzz'})}}
  if($('f')){$('a').focus();$('f').onsubmit=function(e){e.preventDefault();if($('a').value.trim())act({t:'answer',a:$('a').value})}}
 }
-$('top').addEventListener('click',function(e){if(!e.target.closest('#vb')||!S)return;var on=S.voiceId!==S.me.id;if(on)say('Озвучка включена. Я буду говорить с этого телефона.');else syn.cancel();act({t:'voice',on:on})});
+$('top').addEventListener('click',function(e){if(!e.target.closest('#vb')||!S)return;var on=S.voiceId!==S.me.id;if(on)say('Озвучка включена. Я буду говорить с этого телефона.');else Voice.stop();act({t:'voice',on:on})});
 $('m').addEventListener('click',function(e){var b=e.target.closest('button');if(!b||!S)return;var d=b.dataset;
  if(d.pack){act({t:'set',packs:S.packs.filter(function(p){return p.n===d.pack?!p.on:p.on}).map(function(p){return p.n})})}
  else if(d.count)act({t:'set',count:+d.count});else if(d.tone)act({t:'set',tone:d.tone});

@@ -252,7 +252,7 @@ const srv=http.createServer((req,res)=>{
       if(p&&!online(p))setTimeout(()=>{if(!online(p)&&G.phase==='lobby'){for(const[t,x]of players)if(x===p)players.delete(t);push()}},60000)});
     return;
   }
-  const f={'/':'phone.html','/tv':'tv.html','/qr.js':'qr.js'}[u.pathname];
+  const f={'/':'phone.html','/tv':'tv.html','/qr.js':'qr.js','/voice.js':'voice.js'}[u.pathname];
   if(!f){res.writeHead(404);return res.end('404')}
   fs.readFile(path.join(DIR,'public',f),(e,d)=>{if(e){res.writeHead(500);return res.end()}res.writeHead(200,{'Content-Type':MIME[path.extname(f)],'Cache-Control':'no-cache'});res.end(d)});
 });
