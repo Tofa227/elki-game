@@ -42,6 +42,8 @@ function judge(ans,variants){
 module.exports={judge};
 
 // ---------- реплики ведущего ----------
+// что читать вслух: у иностранных фраз транскрипцию, у ответа «рус / укр» первую часть
+const voiceQ=q=>q.replace(/«[^»]*» \((.+?)\)/g,'$1'), voiceA=a=>a.split(' / ')[0];
 const J={
  good:{kind:['Верно! Снимаю ведро перед таким умом.','Правильно! Мандарин в студию!','Точно! Даже ёлка закивала.','Да! Вот что оливье с мозгом делает.','Верно! Записываю тебя в академики.'],
   spicy:['Верно! Я тоже удивлён, не переживай.','Правильно! Загуглил под столом или правда умный?','Точно! Одна извилина, зато рабочая.','Верно! Быстрее ты бежал только за горячим.','Да! Кто-то сегодня пропустил пару тостов, и это заметно.'],none:['Верно.','Правильно.']},
@@ -63,10 +65,10 @@ const list=()=>[...players.values()];
 const online=p=>p.conns.size>0;
 const admin=()=>list().find(online)||null;
 function setTimer(sec,fn){clearTimeout(G.timer);const ms=sec*1000*SPEED;G.end=Date.now()+ms;G.total=ms;G.timer=fn?setTimeout(()=>{G.timer=null;fn();push()},ms):null}
-function speak(t){G.line=t;G.speak++}
+function speak(t,voice){G.line=t;G.voice=voice||t;G.speak++}
 function pub(p){
   const q=G.q,reveal=['result','final','best'].includes(G.phase)||G.phase==='vote', a=admin();
-  return {phase:G.phase,line:G.line,speak:G.speak,url:PUBLIC_URL,left:Math.max(0,G.end-Date.now()),total:G.total||1,
+  return {phase:G.phase,line:G.line,voice:G.voice,speak:G.speak,url:PUBLIC_URL,left:Math.max(0,G.end-Date.now()),total:G.total||1,
    packs:Object.keys(packs).map(n=>({n,c:packs[n].length,on:G.packs.includes(n)})),count:G.count,tone:G.tone,
    n:G.i+1,of:G.queue.length,q:q&&{q:q.q,p:q.p,cat:q.cat,a:reveal?q.a[0]:null},
    who:G.who&&G.who.name,whoId:G.who&&G.who.id,ans:G.ans,ok:G.ok,delta:G.delta,disputed:G.disputed,
@@ -92,9 +94,9 @@ function next(){
   G.i++; if(G.i>=G.queue.length)return finish();
   G.q=G.queue[G.i];used.add(G.q.q);saveUsed();
   Object.assign(G,{phase:'question',tried:new Set(),who:null,ans:'',ok:null,delta:0,votes:{},disputed:false});
-  speak(G.q.q);setTimer(20+G.q.q.length/12,nobody);
+  speak(G.q.q,voiceQ(G.q.q));setTimer(20+G.q.q.length/12,nobody);
 }
-function nobody(){G.phase='result';G.who=null;G.ok=null;G.ans='';G.delta=0;speak(say('none')+' Правильный ответ: '+G.q.a[0]+'.');setTimer(T.result,next)}
+function nobody(){G.phase='result';G.who=null;G.ok=null;G.ans='';G.delta=0;speak(say('none')+' Правильный ответ: '+voiceA(G.q.a[0])+'.');setTimer(T.result,next)}
 function buzz(p){
   if(G.phase!=='question'||G.tried.has(p.id))return;
   G.left=Math.max(6000*SPEED,G.end-Date.now());G.who=p;p.buzz++;G.phase='answer';G.ans='';
@@ -119,7 +121,7 @@ function dispute(p){
   if(G.disputed||!G.who||!G.ans)return;
   if(!(G.phase==='wrong'&&G.who===p)&&!(G.phase==='result'&&G.ok&&G.who!==p))return;
   G.disputed=true;G.phase='vote';G.votes={};
-  speak('Спор! '+G.who.name+' говорит: '+G.ans+'. У меня записано: '+G.q.a[0]+'. Засчитываем? Голосуем!');
+  speak('Спор! '+G.who.name+' говорит: '+G.ans+'. У меня записано: '+voiceA(G.q.a[0])+'. Засчитываем? Голосуем!');
   setTimer(T.vote,endVote);
 }
 function endVote(){

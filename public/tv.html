@@ -53,7 +53,7 @@ function sounds(s){var k=s.phase+s.n;if(k===prev)return;prev=k;
 function ny(){var n=new Date();if(n.getMonth()!==11||n.getDate()<31)return'';var d=Math.floor((new Date(n.getFullYear()+1,0,1)-n)/1000),z=function(x){return(x<10?'0':'')+x};return'До Нового года '+z(Math.floor(d/3600))+':'+z(Math.floor(d/60)%60)+':'+z(d%60)}
 function meta(s){return'<div class="meta"><span>'+esc(s.q.cat)+', вопрос '+s.n+' из '+s.of+'</span><b>'+s.q.p+'</b></div>'}
 function draw(){var s=S,h='',ord=s.players.slice().sort(function(a,b){return b.score-a.score});if(!live)return;
- sounds(s);if(s.speak!==spoken){spoken=s.speak;if(s.line)say(s.line)}
+ sounds(s);if(s.speak!==spoken){spoken=s.speak;if(s.line)say(s.voice||s.line)}
  $('bub').textContent=s.phase==='question'&&s.line===s.q.q?'':s.line;end=Date.now()+s.left;
  var bar='<div id="bar"><div id="fill"></div></div>';
  if(s.phase==='lobby'){var url=s.url||location.origin;
