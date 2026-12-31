@@ -71,7 +71,7 @@ const say=(k,p,n)=>fill(draw(k+G.tone,J[k][G.tone]),p,n);
 
 
 // ---------- игра ----------
-const T={answer:25,wrong:7,vote:15,result:9,intro:7,best:25};
+const T={pic:60,answer:25,wrong:7,vote:15,result:9,intro:7,best:25};
 const players=new Map(); // token -> игрок
 const G={phase:'lobby',packs:Object.keys(packs),count:15,tone:'spicy',queue:[],i:-1,q:null,timer:null,end:0,line:'',voice:'',speak:0,paused:null,tried:new Set(),who:null,ans:'',ok:null,delta:0,votes:{},disputed:false,left:0,funny:[],best:null,awards:[]};
 const tvs=new Set();
@@ -116,7 +116,7 @@ function next(){
   G.i++; if(G.i>=G.queue.length)return finish();
   G.q=G.queue[G.i];used.add(uid(G.q));saveUsed();
   Object.assign(G,{phase:'question',tried:new Set(),who:null,ans:'',ok:null,delta:0,votes:{},disputed:false});
-  speak(G.q.q,voiceQ(G.q.q));G.asked=Date.now();setTimer(20+G.q.q.length/12,nobody);
+  speak(G.q.q,voiceQ(G.q.q));G.asked=Date.now();setTimer(G.q.img?T.pic:20+G.q.q.length/12,nobody);
 }
 function nobody(){G.phase='result';G.who=null;G.ok=null;G.ans='';G.delta=0;speak(say('none')+' Правильный ответ: '+voiceA(G.q.a[0])+'.'+(G.q.how?' '+G.q.how.replace('+','плюс')+'.':''));setTimer(talk(T.result),next)}
 function buzz(p){
