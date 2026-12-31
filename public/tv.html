@@ -25,7 +25,7 @@ h1{font-size:6vw;line-height:1;font-weight:900}.q{font-size:4.2vw;line-height:1.
 .rows{margin-top:1.4vw}.row{display:flex;justify-content:space-between;font-size:2.4vw;font-weight:700;padding:.5vw 0}.row:first-child{font-size:3.8vw;color:#ffb02e}
 .fun{font-size:2.2vw;font-weight:700;margin-top:1.1vw}.fun small{display:block;font-size:1.4vw;color:#a9c5b8;font-weight:500}
 #go{position:fixed;top:0;left:0;right:0;bottom:0;background:#0c2f29;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;z-index:5}
-#go button{font:800 2.6vw system-ui;padding:1.4vw 3vw;border:0;border-radius:1.2vw;background:#e5322f;color:#fff;margin-top:3vw}#go button:focus{outline:.4vw solid #ffb02e;outline-offset:.4vw}
+#go p{max-width:80vw}#go button{font:800 2.6vw system-ui;padding:1.4vw 3vw;border:0;border-radius:1.2vw;background:#e5322f;color:#fff;margin-top:3vw}#go button:focus{outline:.4vw solid #ffb02e;outline-offset:.4vw}
 .fl{position:fixed;top:-3vw;width:.9vw;height:1.5vw;animation:fl linear infinite;z-index:3}@keyframes fl{to{transform:translateY(110vh) rotate(700deg)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style></head><body>
@@ -40,10 +40,14 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
 var S=null,spoken=-1,live=false,ac=null,end=0,prev='',key='',syn=window.speechSynthesis;
 $('lights').innerHTML=new Array(25).join('<i></i>');
 function ruVoice(){if(!syn)return null;var v=syn.getVoices().filter(function(x){return/^ru/i.test(x.lang)});return v.filter(function(x){return/google|natural|online/i.test(x.name)})[0]||v[0]||null}
-function voMsg(){$('vo').textContent=ruVoice()?'':'Русского голоса в этом браузере не нашёл, реплики будут текстом. На ноутбуке в Chrome или Edge голос обычно есть.'}
-if(syn)syn.onvoiceschanged=voMsg;setTimeout(voMsg,1200);
+function voMsg(){var m='',v;if(!syn||!window.SpeechSynthesisUtterance)m='Голоса не будет: этот движок браузера (WebView) не умеет озвучку. Реплики покажу текстом.';
+ else if(!(v=syn.getVoices()).length)m='Браузер озвучку умеет, но голосов пока не показал. Жми кнопку, всё равно попробую говорить.';
+ else if(!ruVoice())m='Голосов в системе: '+v.length+', русского среди них нет. Его надо скачать в настройках синтеза речи.';
+ else m='Русский голос найден: '+ruVoice().name;
+ $('vo').textContent=m}
+if(syn)syn.onvoiceschanged=voMsg;setTimeout(voMsg,1200);var voN=0,voT=setInterval(function(){voMsg();if(++voN>15||live)clearInterval(voT)},2000);
 function say(t){var h=$('host');h.className='talk';clearTimeout(say.t);say.t=setTimeout(function(){h.className=''},600+t.length*65);
- if(!syn)return;syn.cancel();var v=ruVoice();if(!v)return;var u=new SpeechSynthesisUtterance(t);u.voice=v;u.lang='ru-RU';u.rate=1.08;u.pitch=.85;u.onend=function(){h.className=''};syn.speak(u)}
+ if(!syn||!window.SpeechSynthesisUtterance)return;syn.cancel();var v=ruVoice();if(!v&&syn.getVoices().length)return;var u=new SpeechSynthesisUtterance(t);if(v)u.voice=v;u.lang='ru-RU';u.rate=1.08;u.pitch=.85;u.onend=function(){h.className=''};syn.speak(u)}
 function beep(a,type){if(!ac)return;a.forEach(function(n){var o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+n[1];o.type=type||'triangle';o.frequency.value=n[0];g.gain.setValueAtTime(.2,t);g.gain.exponentialRampToValueAtTime(.001,t+n[2]);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+n[2])})}
 $('gb').onclick=function(){live=true;try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}$('go').style.display='none';beep([[523,0,.2],[659,.12,.2],[784,.24,.4]]);var d=document.documentElement;if(d.requestFullscreen)d.requestFullscreen().catch(function(){});if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(function(){});if(S)draw()};
 function sounds(s){var k=s.phase+s.n;if(k===prev)return;prev=k;
