@@ -16,7 +16,7 @@ h1{font-size:6vw;line-height:1;font-weight:900}.q{font-size:4.2vw;line-height:1.
 .meta{display:flex;justify-content:space-between;font-size:1.9vw;color:#a9c5b8;font-weight:600;margin-bottom:1.5vw}.meta b{color:#ffb02e;font-size:2.6vw}
 .sub{font-size:2.1vw;color:#c4d6c9;margin-top:1.4vw;line-height:1.35}.big{font-size:5.4vw;font-weight:900;line-height:1.1;margin-top:.6vw}
 .ok{color:#a7e05f}.bad{color:#ff8f7d}.ora{color:#ffb02e}
-.pq{display:flex;align-items:center}.pq img{width:33vw;height:35vw;object-fit:contain;flex:none;margin-right:2.5vw;border-radius:1.4vw;background:#fff3da}.pq>div{flex:1;min-width:0}.pq .q{font-size:3.2vw}.pq .big{font-size:3.8vw;overflow-wrap:break-word}.pq .meta{font-size:1.5vw}
+.by{font-size:1.1vw;color:#a9c5b8;margin-top:1.6vw}.pq{display:flex;align-items:center}.pq img{width:33vw;height:35vw;object-fit:contain;flex:none;margin-right:2.5vw;border-radius:1.4vw;background:#fff3da}.pq>div{flex:1;min-width:0}.pq .q{font-size:3.2vw}.pq .big{font-size:3.8vw;overflow-wrap:break-word}.pq .meta{font-size:1.5vw}
 #bar{height:1vw;background:#1c4a41;border-radius:1vw;margin-top:2.4vw;overflow:hidden}#fill{height:100%;width:100%;background:#ffb02e;transform-origin:left}
 #pl{flex:none;display:flex;flex-wrap:wrap;justify-content:center;padding:1vw 2vw 1.6vw;min-height:7vw}
 .p{background:#1c4a41;border-radius:1vw;padding:.7vw 1.2vw;margin:.4vw;text-align:center;font-size:1.5vw;font-weight:600;min-width:9vw}.p b{display:block;color:#ffb02e;font-size:2vw}
@@ -72,7 +72,7 @@ function draw(){var s=S,h='',ord=s.players.slice().sort(function(a,b){return b.s
  else if(s.phase==='result')h=meta(s)+'<p class="sub">'+esc(s.q.q)+'</p><div class="big">'+esc(s.q.a)+'</div>'+(s.q.how?'<p class="sub ora">'+esc(s.q.how)+'</p>':'')+(s.who?'<div class="big '+(s.ok?'ok':'bad')+'">'+esc(s.who)+' '+(s.delta>0?'+':'')+s.delta+'</div>':'');
  else if(s.phase==='best')h='<div class="q">Ответ вечера</div>'+s.funny.map(function(f){return'<div class="fun">«'+esc(f.a)+'», '+esc(f.name)+'<small>'+esc(f.q)+'</small></div>'}).join('')+bar;
  else if(s.phase==='final')h='<div class="q">С Новым годом!</div><div class="rows">'+ord.slice(0,5).map(function(p,i){return'<div class="row"><span>'+(i+1)+'. '+esc(p.name)+'</span><span>'+p.score+'</span></div>'}).join('')+'</div><p class="sub">'+s.awards.map(function(a){return a.t+': '+esc(a.names)}).join('<br>')+(s.best?'<br>Ответ вечера: «'+esc(s.best.a)+'», '+esc(s.best.name):'')+'</p>';
- if(s.q&&s.q.img)h='<div class="pq"><img src="/pic/'+s.q.img+'" alt=""><div>'+h+'</div></div>';
+ if(s.q&&s.q.img)h='<div class="pq"><img src="/pic/'+s.q.img+'" alt=""><div>'+h+(s.q.by?'<p class="by">Фото: '+esc(s.q.by)+'</p>':'')+'</div></div>';
  if(h!==key){key=h;$('main').innerHTML=h;if(s.phase==='lobby'){var q=qrcode(0,'M');q.addData(s.url||location.origin);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true})}}
  $('pl').className=ord.length>8?'many':'';
  $('pl').innerHTML=s.phase==='final'&&ord.length<6?'':ord.map(function(p){return'<div class="p'+(p.id===s.whoId?' act':'')+(p.on?'':' off')+(p.out?' out':'')+'">'+esc(p.name)+'<b>'+p.score+'</b></div>'}).join('');
