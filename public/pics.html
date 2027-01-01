@@ -22,7 +22,7 @@ function nameOf(x){return x.n.hidden?x.s.value:x.n.value.trim()}
 function pickCat(){$('cat2').hidden=$('cat').value!==NEW;N.forEach(pickName)}
 $('cat').onchange=function(){pickCat();if(this.value===NEW)$('cat2').focus()};
 function api(o){return fetch('/pics',{method:'POST',headers:{'x-elki':'1'},body:JSON.stringify(o)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw Error(j.e||'Ошибка');return j})})}
-function load(){return api({t:'list'}).then(function(d){D=d;var cs=[d.brainrot,d.hybrid];d.pics.forEach(function(x){if(cs.indexOf(x.cat)<0)cs.push(x.cat)});
+function load(){return api({t:'list'}).then(function(d){D=d;var cs=[d.brainrot,d.hybrid,d.rebus];d.pics.forEach(function(x){if(cs.indexOf(x.cat)<0)cs.push(x.cat)});
  var c=$('cat'),was=c.value===NEW?$('cat2').value.trim():c.value,g=function(t,a){var e=el('optgroup',{label:t});a.forEach(function(x){e.append(el('option',{value:x,textContent:x}))});return e};
  c.replaceChildren(g('С картинками',cs),g('Остальные наборы',d.cats.filter(function(x){return cs.indexOf(x)<0})),el('option',{value:NEW,textContent:'+ Новый набор…'}));
  c.value=was||d.brainrot;if(!c.value)c.value=d.brainrot;pickCat();

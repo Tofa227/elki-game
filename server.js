@@ -21,12 +21,12 @@ for(const file of ['questions.txt','my-questions.txt']){let cur=file==='question
 const {BRAINROT,NAMES}=require('./names.js'), PICS=path.join(DIR,'my-pics'), PLIST=path.join(PICS,'list.json');
 let pics=[]; try{pics=JSON.parse(fs.readFileSync(PLIST,'utf8'))}catch(e){}
 const OWN=path.join(DIR,'pics'); let own=[]; try{own=JSON.parse(fs.readFileSync(path.join(OWN,'list.json'),'utf8'))}catch(e){} // набор «Гибриды», идёт с игрой
-const HYBRID='Гибриды';
+const HYBRID='Гибриды',REBUS='Ребусы';
 const split=t=>t.split(';').map(x=>x.trim()).filter(Boolean);
 function loadPics(){
   for(const n in packs){packs[n]=packs[n].filter(q=>!q.img);if(!packs[n].length)delete packs[n]}
   for(const x of [...own,...pics])(packs[x.cat]=packs[x.cat]||[]).push({id:x.f,img:x.f,cat:x.cat,p:200,
-    q:x.cat===BRAINROT?'Как зовут этого персонажа?':x.cat===HYBRID?'Что это за гибрид? Назови одним словом.':'Кто или что на картинке?',how:x.how,by:x.by,mine:pics.includes(x),a:split(NAMES.find(n=>split(n)[0]===x.name)||x.name)});
+    q:x.cat===BRAINROT?'Как зовут этого персонажа?':x.cat===HYBRID?'Что это за гибрид? Назови одним словом.':x.cat===REBUS?'Разгадай ребус. Какое слово получилось?':'Кто или что на картинке?',how:x.how,by:x.by,mine:pics.includes(x),a:split(NAMES.find(n=>split(n)[0]===x.name)||x.name)});
 }
 const uid=q=>q.id||q.q;
 let used=new Set(); try{used=new Set(JSON.parse(fs.readFileSync(USED,'utf8')))}catch(e){}
@@ -71,7 +71,7 @@ const say=(k,p,n)=>fill(draw(k+G.tone,J[k][G.tone]),p,n);
 
 
 // ---------- игра ----------
-const T={pic:60,answer:25,wrong:7,vote:15,result:9,intro:7,best:25};
+const T={pic:60,more:300,ask:40,answer:25,wrong:7,vote:15,result:9,intro:7,best:25};
 const players=new Map(); // token -> игрок
 const G={phase:'lobby',packs:Object.keys(packs),count:15,tone:'spicy',queue:[],i:-1,q:null,timer:null,end:0,line:'',voice:'',speak:0,paused:null,tried:new Set(),who:null,ans:'',ok:null,delta:0,votes:{},disputed:false,left:0,funny:[],best:null,awards:[]};
 const tvs=new Set();
@@ -117,9 +117,21 @@ function next(){
   G.i++; if(G.i>=G.queue.length)return finish();
   G.q=G.queue[G.i];used.add(uid(G.q));saveUsed();
   Object.assign(G,{phase:'question',tried:new Set(),who:null,ans:'',ok:null,delta:0,votes:{},disputed:false});
-  speak(G.q.q,voiceQ(G.q.q));G.asked=Date.now();setTimer(G.q.img?T.pic:20+G.q.q.length/12,nobody);
+  speak(G.q.q,voiceQ(G.q.q));G.asked=Date.now();setTimer(G.q.img?T.pic:20+G.q.q.length/12,timeUp);
 }
-function nobody(){G.phase='result';G.who=null;G.ok=null;G.ans='';G.delta=0;speak(say('none')+' Правильный ответ: '+voiceA(G.q.a[0])+'.'+(G.q.how?' '+G.q.how.replace('+','плюс')+'.':''));setTimer(talk(T.result),next)}
+// у картинок ведущий решает, дать ли ещё пять минут
+function timeUp(){
+  if(!G.q.img||!admin())return nobody();
+  Object.assign(G,{phase:'extend',who:null,ans:'',ok:null,delta:0});
+  speak('Время вышло, ответа нет. Ведущий, даём ещё пять минут?');setTimer(T.ask,nobody);
+}
+function extend(yes){
+  if(G.phase!=='extend')return;
+  if(!yes)return nobody();
+  Object.assign(G,{phase:'question',tried:new Set()});G.asked=Date.now();
+  speak('Плюс пять минут! Жать снова могут все.');setTimer(T.more,timeUp);
+}
+function nobody(){G.phase='result';G.who=null;G.ok=null;G.ans='';G.delta=0;speak(say('none')+' Правильный ответ: '+voiceA(G.q.a[0])+'.'+(G.q.how&&G.q.cat===HYBRID?' '+G.q.how.replace('+','плюс')+'.':''));setTimer(talk(T.result),next)}
 function buzz(p){
   if(G.phase!=='question'||G.tried.has(p.id))return;
   G.left=Math.max(6000*SPEED,G.end-Date.now());G.who=p;p.buzz++;G.quick=Date.now()-G.asked<2500;G.phase='answer';G.ans='';
@@ -141,9 +153,9 @@ function wrong(slow){
   setTimer(talk(T.wrong),reopen);
 }
 function reopen(){
-  if(!list().some(p=>online(p)&&!G.tried.has(p.id)))return nobody();
+  if(!list().some(p=>online(p)&&!G.tried.has(p.id)))return timeUp();
   Object.assign(G,{phase:'question',who:null,ans:'',ok:null,delta:0});clearTimeout(G.timer);
-  setTimer(G.left/1000/SPEED,nobody);
+  setTimer(G.left/1000/SPEED,timeUp);
 }
 function dispute(p){
   if(G.disputed||!G.who||!G.ans)return;
@@ -190,7 +202,7 @@ function resume(){
   else if(G.phase==='answer')speak(t+' Отвечает '+G.who.name+'!');
   else speak(t);
   // время на возвращение и на реплику; не меньше 15 секунд на вопрос или ответ
-  setTimer(G.voice.length/11+Math.max(p.left,['question','answer','vote','best'].includes(G.phase)?15:2),p.fn);
+  setTimer(G.voice.length/11+Math.max(p.left,['question','answer','vote','best','extend'].includes(G.phase)?15:2),p.fn);
 }
 function lobby(){unpause();clearTimeout(G.timer);Object.assign(G,{phase:'lobby',q:null,who:null,end:0,line:'',votes:{},tried:new Set()});for(const [t,p] of players)if(!online(p))players.delete(t)}
 
@@ -201,7 +213,7 @@ function leave(p){
   for(const r of p.conns){r.write('event: gone\ndata: 1\n\n');r.end()} p.conns.clear();
   if(!players.size)return lobby();
   if(G.phase==='answer'&&G.who===p){ // отвечающий ушёл: вопрос снова открыт для остальных
-    if(G.paused){Object.assign(G,{phase:'question',who:null,ans:''});Object.assign(G.paused,{left:G.left/1000/SPEED,fn:nobody})}else reopen();
+    if(G.paused){Object.assign(G,{phase:'question',who:null,ans:''});Object.assign(G.paused,{left:G.left/1000/SPEED,fn:timeUp})}else reopen();
   }else if(!G.paused)checkVotes();
 }
 function checkVotes(){
@@ -219,7 +231,7 @@ function act(p,m){
    case 'resume':if(isAdmin)resume();break;
    case 'buzz':buzz(p);break;
    case 'voice':if(m.on)voiceBy=p;else if(voiceBy===p)voiceBy=null;break;
-   case 'answer':if(G.phase==='answer'&&G.who===p){const a=String(m.a||'').trim().slice(0,60);if(!a)return;G.ans=a;judge(a,G.q.a,!!G.q.img,G.q.how)?correct():wrong(false)}break;
+   case 'answer':if(G.phase==='answer'&&G.who===p){const a=String(m.a||'').trim().slice(0,60);if(!a)return;G.ans=a;judge(a,G.q.a,!!G.q.img,G.q.cat===HYBRID&&G.q.how)?correct():wrong(false)}break;
    case 'dispute':dispute(p);break;
    case 'vote':
      if(G.phase==='vote'&&['yes','no'].includes(m.v))G.votes[p.id]=m.v;
@@ -232,6 +244,7 @@ function act(p,m){
      if([10,15,25,40].includes(m.count))G.count=m.count;
      if(['kind','spicy','none'].includes(m.tone))G.tone=m.tone;break;
    case 'start':if(isAdmin&&(G.phase==='lobby'||G.phase==='final'))start();break;
+   case 'more':if(isAdmin)extend(m.v===true);break;
    case 'skip':if(!isAdmin)return;
      if(G.phase==='question')nobody();else if(G.phase==='result'||G.phase==='intro')next();break;
    case 'lobby':if(isAdmin)lobby();break;
@@ -256,7 +269,7 @@ function picsApi(m){
     pics.push({f,name,cat});savePics();return[200,{}];
   }
   if(m.t==='del'){const i=pics.findIndex(x=>x.f===m.f);if(i>=0){const[x]=pics.splice(i,1);fs.rmSync(path.join(PICS,x.f),{force:true});savePics()}return[200,{}]}
-  return[200,{pics,cats:Object.keys(packs),hybrid:HYBRID,brainrot:BRAINROT,names:NAMES.map(n=>split(n)[0])}];
+  return[200,{pics,cats:Object.keys(packs),hybrid:HYBRID,rebus:REBUS,brainrot:BRAINROT,names:NAMES.map(n=>split(n)[0])}];
 }
 
 // ---------- http ----------

@@ -45,6 +45,7 @@ function draw(){var s=S,me=s.me,h='',mine=s.whoId===me.id;
   else h='<h1>Ты в игре!</h1><p>Смотри на телевизор. Игру начнёт '+esc(s.admin||'первый игрок')+'.</p>';
  }else if(s.phase==='intro')h='<h1>Приготовь палец!</h1><p>Кто первый нажал, тот и отвечает</p>';
  else if(s.phase==='question')h='<button id="buzz"'+(me.out?' disabled':'')+'>'+(me.out?'Ты уже отвечал':'ЖМИ!')+'</button>'+(me.admin?'<button class="alt" data-go="skip" style="margin-top:20px">Никто не знает, дальше</button>':'');
+ else if(s.phase==='extend')h=me.admin?'<h2>Никто не ответил</h2><p>Дать ещё 5 минут? Жать снова смогут все.</p><button data-go="more">Да, +5 минут</button><button class="no" data-go="nomore">Нет, показать ответ</button>':'<h2>Время вышло</h2><p>'+esc(s.admin||'Ведущий')+' решает, дать ли ещё 5 минут</p>';
  else if(s.phase==='answer')h=mine?'<h2>'+esc(s.q.q)+'</h2><form id="f"><input id="a" maxlength="60" placeholder="Твой ответ" aria-label="Твой ответ" autocomplete="off" autocapitalize="off"><button style="margin-top:12px">Ответить</button></form><p>Лень печатать? Нажми микрофон на клавиатуре и скажи.</p>':'<h2>Отвечает '+esc(s.who)+'</h2><p>Ошибётся — кнопка снова твоя</p>';
  else if(s.phase==='wrong')h=mine?'<h1>'+s.delta+'</h1><p>'+esc(s.line)+'</p>'+(s.ans?'<button data-go="dispute">Я прав! Пусть решит стол</button>':''):'<h2>'+esc(s.who)+' мимо!</h2><p>Готовься, сейчас снова можно жать</p>';
  else if(s.phase==='vote')h='<h2>'+esc(s.q.q)+'</h2><p>Ответ игрока '+esc(s.who)+': <b>'+esc(s.ans)+'</b><br>В карточке: <b>'+esc(s.q.a)+'</b></p>'+(me.voted?'<h2>Голос принят</h2>':'<button data-vote="yes">Засчитать</button><button class="no" data-vote="no">Не засчитывать</button>');
@@ -64,6 +65,7 @@ $('m').addEventListener('click',function(e){var b=e.target.closest('button');if(
  else if(d.vote)act({t:'vote',v:isNaN(d.vote)?d.vote:+d.vote});
  else if(d.host){picking=false;act({t:'host',id:d.host});draw()}
  else if(d.go==='pick'||d.go==='nopick'){picking=d.go==='pick';draw()}
+ else if(d.go==='more'||d.go==='nomore')act({t:'more',v:d.go==='more'});
  else if(d.go==='leave'){if(confirm('Выйти из игры? Твои очки пропадут.'))act({t:'leave'})}
  else if(d.go==='stop'){if(confirm('Закончить игру и вернуться в начало?'))act({t:'lobby'})}
  else if(d.go)act({t:d.go})});
