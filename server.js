@@ -7,6 +7,7 @@ const pick=a=>a[crypto.randomInt(a.length)];
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=crypto.randomInt(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 
 // ---------- вопросы ----------
+const BONUS={'Мир Санрио':1.5}; // множитель очков для набора
 const packs={};
 for(const file of ['questions.txt','my-questions.txt']){let cur=file==='questions.txt'?'Разное':'Свои вопросы',txt;
  try{txt=fs.readFileSync(path.join(DIR,file),'utf8')}catch(e){continue}
@@ -15,17 +16,18 @@ for(const file of ['questions.txt','my-questions.txt']){let cur=file==='question
   const h=s.match(/^\[(.+)\]$/); if(h){cur=h[1];continue}
   const [q,a,p]=s.split('|').map(x=>x.trim());
   if(!q||!a){console.log('Пропустил строку:',s);continue}
-  (packs[cur]=packs[cur]||[]).push({q,a:a.split(';').map(x=>x.trim()).filter(Boolean),p:+p||200,cat:cur});
+  (packs[cur]=packs[cur]||[]).push({q,a:a.split(';').map(x=>x.trim()).filter(Boolean),p:(+p||200)*(BONUS[cur]||1),cat:cur});
  }}
 // картинки: файлы лежат в my-pics, в GitHub не попадают
 const {BRAINROT,NAMES}=require('./names.js'), PICS=path.join(DIR,'my-pics'), PLIST=path.join(PICS,'list.json');
 let pics=[]; try{pics=JSON.parse(fs.readFileSync(PLIST,'utf8'))}catch(e){}
+for(const x of pics)if(x.cat==='Хелло Китти')x.cat='Мир Санрио'; // набор переименован
 const OWN=path.join(DIR,'pics'); let own=[]; try{own=JSON.parse(fs.readFileSync(path.join(OWN,'list.json'),'utf8'))}catch(e){} // набор «Гибриды», идёт с игрой
 const HYBRID='Гибриды',REBUS='Ребусы';
 const split=t=>t.split(';').map(x=>x.trim()).filter(Boolean);
 function loadPics(){
   for(const n in packs){packs[n]=packs[n].filter(q=>!q.img);if(!packs[n].length)delete packs[n]}
-  for(const x of [...own,...pics])(packs[x.cat]=packs[x.cat]||[]).push({id:x.f,img:x.f,cat:x.cat,p:200,
+  for(const x of [...own,...pics])(packs[x.cat]=packs[x.cat]||[]).push({id:x.f,img:x.f,cat:x.cat,p:200*(BONUS[x.cat]||1),
     q:x.cat===BRAINROT?'Как зовут этого персонажа?':x.cat===HYBRID?'Что это за гибрид? Назови одним словом.':x.cat===REBUS?'Разгадай ребус. Какое слово получилось?':'Кто или что на картинке?',how:x.how,by:x.by,mine:pics.includes(x),a:split(NAMES.find(n=>split(n)[0]===x.name)||x.name)});
 }
 const uid=q=>q.id||q.q;
@@ -95,8 +97,8 @@ function pub(p){
   const q=G.q,reveal=['result','final','best'].includes(G.phase)||G.phase==='vote', a=admin();
   if(G.paused)return Object.assign(base(p,a),{phase:'pause',pausedMs:Date.now()-G.paused.at,left:0,total:1,packs:[],q:null,who:null,whoId:null,funny:[],votes:{},awards:[]});
   return Object.assign(base(p,a),{phase:G.phase,left:Math.max(0,G.end-Date.now()),total:G.total||1,
-   packs:Object.keys(packs).map(n=>({n,c:packs[n].length,on:G.packs.includes(n)})),
-   q:q&&{q:q.q,p:q.p,cat:q.cat,a:reveal?q.a[0]:null,img:q.img||null,how:reveal&&q.how||null,by:q.by||null},
+   packs:Object.keys(packs).map(n=>({n,c:packs[n].length,on:G.packs.includes(n),x:BONUS[n]})),
+   q:q&&{q:q.q,p:q.p,cat:q.cat,x:BONUS[q.cat],a:reveal?q.a[0]:null,img:q.img||null,how:reveal&&q.how||null,by:q.by||null},
    who:G.who&&G.who.name,whoId:G.who&&G.who.id,ans:G.ans,ok:G.ok,delta:G.delta,disputed:G.disputed,
    voted:Object.keys(G.votes).length,funny:G.phase==='best'||G.phase==='final'?G.funny:[],best:G.best,awards:G.awards});
 }

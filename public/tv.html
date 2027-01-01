@@ -56,7 +56,7 @@ function sounds(s){var k=s.phase+s.n;if(k===prev)return;prev=k;
  else if(s.phase==='wrong')beep([[200,0,.25],[140,.22,.45]],'sawtooth');else if(s.phase==='result'&&s.ok)beep([[523,0,.15],[659,.1,.15],[784,.2,.15],[1047,.3,.5]]);
  else if(s.phase==='final')beep([[523,0,.2],[523,.2,.1],[523,.32,.1],[784,.45,.8]])}
 function ny(){var n=new Date();if(n.getMonth()!==11||n.getDate()<31)return'';var d=Math.floor((new Date(n.getFullYear()+1,0,1)-n)/1000),z=function(x){return(x<10?'0':'')+x};return'До Нового года '+z(Math.floor(d/3600))+':'+z(Math.floor(d/60)%60)+':'+z(d%60)}
-function meta(s){return'<div class="meta"><span>'+esc(s.q.cat)+', вопрос '+s.n+' из '+s.of+'</span><b>'+s.q.p+'</b></div>'}
+function meta(s){return'<div class="meta"><span>'+esc(s.q.cat)+(s.q.x?' ×'+String(s.q.x).replace('.',','):'')+', вопрос '+s.n+' из '+s.of+'</span><b>'+s.q.p+'</b></div>'}
 function draw(){var s=S,h='',ord=s.players.slice().sort(function(a,b){return b.score-a.score});if(!live)return;
  sounds(s);if(s.speak!==spoken){spoken=s.speak;if(s.line)say(s.voice||s.line)}
  $('bub').textContent=s.phase==='question'&&s.line.slice(-s.q.q.length)===s.q.q?s.line.slice(0,-s.q.q.length).replace(/ Вопрос: $/,''):s.line;end=Date.now()+s.left;
