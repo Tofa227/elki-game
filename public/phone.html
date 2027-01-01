@@ -2,7 +2,7 @@
 <style>
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 body{background:#0c2f29;color:#fff3da;font:17px/1.4 system-ui,sans-serif;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;padding:16px 16px calc(16px + env(safe-area-inset-bottom));touch-action:manipulation}
-#top{display:flex;justify-content:space-between;font-weight:700;min-height:26px}#top b{color:#ffb02e}#top{align-items:center;gap:10px}#top span{flex:1}#top button{width:auto;font-size:14px;padding:9px 12px;background:#1c4a41;color:#fff3da}#top button.on{background:#ffb02e;color:#2b1a00}
+#top{display:flex;justify-content:space-between;font-weight:700;min-height:26px}#top b{color:#ffb02e}#top{align-items:center;gap:10px}#top span{flex:1;min-width:0;overflow-wrap:anywhere}#top button{flex:none}h1,h2,p{overflow-wrap:anywhere}#top button{width:auto;font-size:14px;padding:9px 12px;background:#1c4a41;color:#fff3da}#top button.on{background:#ffb02e;color:#2b1a00}
 main{flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px;max-width:480px;width:100%;margin:0 auto;text-align:center}
 h1{font-size:34px;line-height:1.1;font-weight:900}h2{font-size:25px;line-height:1.2;font-weight:800}
 p{color:#c4d6c9}
@@ -25,7 +25,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
 function post(u,o){return fetch(u,{method:'POST',body:JSON.stringify(o)}).then(function(r){return r.json()})}
 function act(o){o.token=token;post('/act',o).catch(function(){})}
 function drop(){picking=false;spoken=null;$('top').innerHTML='';try{localStorage.removeItem(K)}catch(e){}token=null;if(es)es.close();joinForm()}
-function joinForm(){key='';$('top').innerHTML='';$('m').innerHTML='<h1>Ёлки-Кнопки</h1><p>Впиши имя, и телефон станет твоей кнопкой</p><form id="f"><input id="n" maxlength="14" placeholder="Имя" aria-label="Имя" autocomplete="off"><div class="err" id="e"></div><button>За стол</button></form>';
+function joinForm(){key='';$('top').innerHTML='';$('m').innerHTML='<h1>Ёлки-Кнопки</h1><p>Впиши имя, и телефон станет твоей кнопкой</p><form id="f"><input id="n" maxlength="20" placeholder="Имя" aria-label="Имя" autocomplete="off"><div class="err" id="e"></div><button>За стол</button></form>';
  $('f').onsubmit=function(ev){ev.preventDefault();post('/join',{name:$('n').value}).then(function(r){if(!r.token){$('e').textContent=r.e||'Ошибка';return}token=r.token;try{localStorage.setItem(K,token)}catch(e){}connect()}).catch(function(){$('e').textContent='Нет связи с сервером'})}}
 function connect(){if(es)es.close();$('m').innerHTML='<p>Подключаюсь…</p>';key='';es=new EventSource('/events?token='+token);es.addEventListener('gone',function(){drop();location.reload()});act({t:'ping'});es.onmessage=function(e){S=JSON.parse(e.data);draw()};
  es.onerror=function(){$('top').textContent='Нет связи, переподключаюсь…'};

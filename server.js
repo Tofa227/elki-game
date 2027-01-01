@@ -290,7 +290,7 @@ const srv=http.createServer((req,res)=>{
         try{return out(...picsApi(m))}catch(e){console.log(e);return out(500,{e:'Не смог сохранить на сервере'})}
       }
       if(u.pathname==='/join'){
-        const name=String(m.name||'').replace(/\s+/g,' ').trim().slice(0,14);
+        const name=String(m.name||'').replace(/\s+/g,' ').trim().slice(0,20);
         if(!name)return out(400,{e:'Напиши имя'});
         if(players.size>=20)return out(400,{e:'За столом уже 20 игроков'});
         if(list().some(p=>p.name.toLowerCase()===name.toLowerCase()))return out(400,{e:'Такое имя уже занято'});
