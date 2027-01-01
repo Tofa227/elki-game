@@ -27,7 +27,7 @@ function act(o){o.token=token;post('/act',o).catch(function(){})}
 function drop(){picking=false;spoken=null;$('top').innerHTML='';try{localStorage.removeItem(K)}catch(e){}token=null;if(es)es.close();joinForm()}
 function joinForm(){key='';$('top').innerHTML='';$('m').innerHTML='<h1>Ёлки-Кнопки</h1><p>Впиши имя, и телефон станет твоей кнопкой</p><form id="f"><input id="n" maxlength="14" placeholder="Имя" aria-label="Имя" autocomplete="off"><div class="err" id="e"></div><button>За стол</button></form>';
  $('f').onsubmit=function(ev){ev.preventDefault();post('/join',{name:$('n').value}).then(function(r){if(!r.token){$('e').textContent=r.e||'Ошибка';return}token=r.token;try{localStorage.setItem(K,token)}catch(e){}connect()}).catch(function(){$('e').textContent='Нет связи с сервером'})}}
-function connect(){if(es)es.close();$('m').innerHTML='<p>Подключаюсь…</p>';key='';es=new EventSource('/events?token='+token);es.addEventListener('gone',drop);act({t:'ping'});es.onmessage=function(e){S=JSON.parse(e.data);draw()};
+function connect(){if(es)es.close();$('m').innerHTML='<p>Подключаюсь…</p>';key='';es=new EventSource('/events?token='+token);es.addEventListener('gone',function(){drop();location.reload()});act({t:'ping'});es.onmessage=function(e){S=JSON.parse(e.data);draw()};
  es.onerror=function(){$('top').textContent='Нет связи, переподключаюсь…'};
  if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(function(){})}
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&token)connect()});

@@ -1,5 +1,6 @@
 'use strict';
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
+const VER=Date.now(); // по нему страницы понимают, что сервер обновился
 const PORT=+process.env.PORT||8777, PUBLIC_URL=(process.env.PUBLIC_URL||'').replace(/\/$/,'');
 const SPEED=+process.env.SPEED||1; // для тестов
 const DIR=__dirname, USED=path.join(DIR,'used.json');
@@ -88,7 +89,7 @@ function setTimer(sec,fn){clearTimeout(G.timer);G.fn=fn;const ms=sec*1000*SPEED;
 function speak(t,voice){G.line=t;G.voice=voice||t;G.speak++}
 function base(p,a){
   const v=voiceBy&&online(voiceBy)?voiceBy:null;
-  return {line:G.line,voice:G.voice,speak:G.speak,url:PUBLIC_URL,count:G.count,tone:G.tone,n:G.i+1,of:G.queue.length,
+  return {ver:VER,line:G.line,voice:G.voice,speak:G.speak,url:PUBLIC_URL,count:G.count,tone:G.tone,n:G.i+1,of:G.queue.length,
    admin:a&&a.name,voiceId:v&&v.id,voiceName:v&&v.name,
    players:list().map(x=>({id:x.id,name:x.name,score:x.score,on:online(x),out:!G.paused&&G.tried.has(x.id)})),
    me:p?{id:p.id,name:p.name,score:p.score,admin:a===p,out:G.tried.has(p.id),voted:G.votes[p.id]!==undefined?String(G.votes[p.id]):null}:null};
