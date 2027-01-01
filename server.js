@@ -243,7 +243,7 @@ function act(p,m){
      break;
    case 'set':if(!isAdmin||G.phase!=='lobby')return;
      if(Array.isArray(m.packs))G.packs=m.packs.filter(n=>packs[n]);
-     if([10,15,25,40].includes(m.count))G.count=m.count;
+     if([10,15,25,40,100].includes(m.count))G.count=m.count;
      if(['kind','spicy','none'].includes(m.tone))G.tone=m.tone;break;
    case 'start':if(isAdmin&&(G.phase==='lobby'||G.phase==='final'))start();break;
    case 'more':if(isAdmin)extend(m.v===true);break;
